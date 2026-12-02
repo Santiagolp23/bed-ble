@@ -40,15 +40,12 @@ xy=$(tr '>' '\n' < "$OUT/ui.xml" | grep -F "content-desc=\"$desc\"" | head -1 |
   awk '{ printf "%d %d", ($1 + $3) / 2, ($2 + $4) / 2 }')
 [[ -n $xy ]] || { echo "key '$desc' not on screen"; exit 1; }
 
+# Clear now and dump once after the hold (a background `adb logcat` is not stopped by `kill` in Git Bash).
 adb logcat -c
-adb logcat -v epoch -s BedSim:I BedUi:I > "$OUT/logcat.txt" 2>/dev/null &
-LOGCAT_PID=$!
-trap 'kill $LOGCAT_PID 2>/dev/null' EXIT
-sleep 0.5
 echo "== holding $KEY ($desc) for ${SECS}s at $xy"
 sh_ input swipe $xy $xy $((SECS * 1000))
 sleep 1.5
-kill $LOGCAT_PID 2>/dev/null
+adb logcat -d -v epoch -s BedSim:I BedUi:I > "$OUT/logcat.txt" 2>/dev/null
 
 # Timeline. logcat pads short tags ("I BedSim  : "), so match the tag, optional spaces, then the colon.
 tr -d '\r' < "$OUT/logcat.txt" | sed -E 's/ I (Bed[A-Za-z]+) *: / I \1: /' |

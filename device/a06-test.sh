@@ -63,7 +63,13 @@ sh_ am force-stop "$PKG"
 adb logcat -c
 adb logcat -v epoch -s BedNotify:I BedUi:I > "$LOG" 2>/dev/null &
 LOGCAT_PID=$!
-cleanup() { kill "$LOGCAT_PID" 2>/dev/null; }
+# In Git Bash `kill` does not stop the Windows adb.exe behind $!; kill it by its Windows PID too (hub v0.1.52).
+cleanup() {
+  if [[ -r /proc/$LOGCAT_PID/winpid ]] && command -v taskkill >/dev/null; then
+    taskkill /F /PID "$(cat /proc/$LOGCAT_PID/winpid)" >/dev/null 2>&1
+  fi
+  kill "$LOGCAT_PID" 2>/dev/null
+}
 trap cleanup EXIT
 sh_ am start -n "$PKG/.MainActivity" >/dev/null
 

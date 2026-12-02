@@ -42,7 +42,13 @@ elif a[:1] == ["install"]:
     print("Success\r")
 elif a[:2] == ["logcat", "-c"]:
     open(LOG, "w").close()
+elif a[:2] == ["logcat", "-G"]:
+    pass
+elif a[:1] == ["logcat"] and "-d" in a:
+    open(LOG, "a").close()
+    sys.stdout.write(open(LOG, newline="").read())
 elif a[:1] == ["logcat"]:
+    open(os.path.join(D, "FOLLOWED_LOGCAT"), "w").write("a follow-mode logcat was started\n")  # must not happen in a06-sim-test
     open(LOG, "a").close()
     os.execvp("tail", ["tail", "-f", "-n", "+1", LOG])
 elif a[:2] == ["exec-out", "cat"]:

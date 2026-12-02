@@ -62,7 +62,15 @@ class SystemTouch(private val rule: SimRule) {
         pointers[id] = p
         lastDownAt = SystemClock.uptimeMillis()
         val action = if (first) MotionEvent.ACTION_DOWN else MotionEvent.ACTION_POINTER_DOWN or (pointers.keys.indexOf(id) shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
-        inject(action)
+        // Right after the app comes back from the background the system sometimes refuses the first touch
+        // (hub v0.1.52, CancelTest setUp 0.6 s after focus): retry the finger-down for up to ~2 s.
+        var tries = 0
+        while (!tryInject(action)) {
+            check(++tries < 10) { "the system refused the injected touch 10 times" }
+            Thread.sleep(200)
+            downTime = SystemClock.uptimeMillis()
+            lastDownAt = downTime
+        }
     }
 
 
@@ -107,4 +115,6 @@ class SystemTouch(private val rule: SimRule) {
         check(automation.injectInputEvent(ev, true)) { "the system refused the injected touch" }
         ev.recycle()
     }
+
+    private fun tryInject(action: Int): Boolean = runCatching { inject(action) }.isSuccess
 }

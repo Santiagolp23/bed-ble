@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
  * AC-36 / AC-39 on the phone: during a 5 s Subir cabeza hold the head position shown on screen rises (status queries
  * between motor frames, once a second), the frames stay ~300 ms apart, and after release the number stops changing.
  */
-class PositionTest {
+class PositionTest { // AC-40 too
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
     @Before
@@ -42,9 +42,10 @@ class PositionTest {
         assertTrue(gaps.all { it < 450 }, "status queries broke the 300 ms cadence: max gap ${gaps.maxOrNull()} ms")
         val queries = frames.count { it.name == "STATUS_QUERY" }
         assertTrue(queries in 3..7, "expected about one status query a second during the 5 s hold, got $queries")
-        Thread.sleep(1_500)
-        val settled = shownHead()
+        // AC-40: the final position shows within 400 ms of the release (hub v0.1.52: 0.5-1.6 s, then 49 -> 52).
+        val finalHead = bed.rawPositions.head
+        waitFor("final head position $finalHead on screen within 400 ms of release", 400 + 250) { shownHead() == finalHead }
         Thread.sleep(2_500)
-        assertTrue(shownHead() == settled, "position kept changing after release: $settled -> ${shownHead()}")
+        assertTrue(shownHead() == finalHead, "position kept changing after release: $finalHead -> ${shownHead()}")
     }
 }

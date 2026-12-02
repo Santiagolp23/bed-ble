@@ -13,11 +13,24 @@ import dev.santi.bed.MainActivity
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 import kotlin.test.assertTrue
 
 /** AC-35 on the A06's real screen: every key fits above PARAR, nothing scrolls, no word is split. */
-class ScreenTest {
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+@RunWith(Parameterized::class)
+class ScreenTest(private val scale: String) {
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "font {0}")
+        fun scales() = listOf("0.9", "1.0", "1.3") // hub v0.1.52: the A06 runs 0.9; 1.15-1.3 broke labels
+    }
+
+    val rule = createAndroidComposeRule<MainActivity>()
+
+    /** The phone's font size is set before the app starts and restored after (outer rule). */
+    @get:Rule val chain: RuleChain = RuleChain.outerRule(FontScaleRule(scale)).around(rule)
 
     @Before
     fun setUp() {
@@ -63,7 +76,9 @@ class ScreenTest {
                     broken += "${text.substring(0, end)}|${text.substring(end)}"
                 }
             }
+            // On the phone text widths are exact: a label wider or taller than its box is cut (hub v0.1.52: "Cabez").
+            if (layout.hasVisualOverflow) broken += "cut '$text'"
         }
-        assertTrue(broken.isEmpty(), "words split across lines: $broken")
+        assertTrue(broken.isEmpty(), "font $scale: words split or cut: $broken")
     }
 }

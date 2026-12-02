@@ -38,6 +38,8 @@ class BedController(
     private val timing: Timing = Timing(),
     /** Called after each motor frame of a hold is sent (status queries fit in between, spec 009). */
     private val onMotorFrame: (BedCommand) -> Unit = {},
+    /** Called after each STOP frame is sent, so the final position can be asked for (spec 010). */
+    private val onStopSent: () -> Unit = {},
     private val listener: (ControllerEvent) -> Unit = {},
 ) {
     private var current: BedCommand? = null
@@ -128,6 +130,7 @@ class BedController(
     private fun sendFrame(frame: ByteArray, isStop: Boolean): Boolean {
         try {
             sink.send(frame)
+            if (isStop) onStopSent()
             return true
         } catch (e: Exception) {
             reset()
