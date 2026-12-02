@@ -16,6 +16,7 @@ import bed.core.BedController
 import bed.core.ControllerEvent
 import bed.core.Frames
 import bed.core.MassageModel
+import bed.core.MassageState
 import bed.core.NotifyLog
 import bed.core.PararPolicy
 import bed.core.StatusDecoder
@@ -28,12 +29,20 @@ import dev.santi.bed.ble.LinkState
 import dev.santi.bed.ble.NOTIFY_TAG
 import dev.santi.bed.ble.TrackingSink
 import android.util.Log
+import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
-/** Massage state for the panel. [fromBed] false = only the app's record of what it sent. */
-data class MassageView(val status: MassageStatus = MassageStatus.UNKNOWN, val fromBed: Boolean = false)
+/**
+ * Massage state for the panel: [fromBed] = the bed's report (or the instant prediction it is about to
+ * confirm); [stale] = no reply for more than 5 s.
+ */
+data class MassageView(
+    val status: MassageStatus = MassageStatus.UNKNOWN,
+    val fromBed: Boolean = false,
+    val stale: Boolean = false,
+)
 
 data class UiState(
     val link: LinkState = LinkState.SEARCHING,
@@ -62,6 +71,8 @@ interface BedActions {
  * Owns the BLE thread. Every call into [BleLink] and [BedController] is posted to that one
  * thread, so the safety logic in bed.core never sees two callers at once.
  */
+private const val UI_TAG = "BedUi"
+
 class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
     private val thread = HandlerThread("bed-ble").apply { start() }
     private val handler = Handler(thread.looper)
@@ -81,7 +92,7 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
     private val tx = TrackingSink(link)
     private val controller: BedController = BedController(tx, scheduler, listener = ::onEvent)
     private val massage = MassageModel()
-    private var bedStatus: MassageStatus? = null // only set once StatusDecoder.VERIFIED
+    private var shown = newMassageState()
     private val poller = StatusPoller(scheduler, busy = { controller.busy }, sendQuery = ::sendQuery)
 
     private val btReceiver = object : BroadcastReceiver() {
@@ -113,42 +124,51 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
         _ui.update { it.copy(link = s) }
         if (s == LinkState.CONNECTED) {
             massage.reset() // a new connection: we no longer know what the bed is doing
-            bedStatus = null
-            publishMassage()
+            shown = newMassageState()
+            publishMassage(shown.status, shown.source)
             poller.start()
         } else {
             poller.stop()
         }
     }
 
+    private fun newMassageState() = MassageState(SystemClock::uptimeMillis, onChange = ::publishMassage)
+
     private fun sendQuery() {
-        if (link.isReady) runCatching { tx.send(hexToBytes(Frames.STATUS_QUERY)) }
+        shown.tick()
+        if (link.isReady && runCatching { tx.send(Frames.bytes(Frames.STATUS_QUERY)) }.isSuccess) shown.onQuerySent()
     }
 
-    /** Every notification goes to logcat (tag BedNotify) so the reply format can be decoded. */
+    /** Every notification goes to logcat (tag BedNotify) with its decoded state. */
     private fun onNotify(bytes: ByteArray) {
         val hex = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
-        Log.i(NOTIFY_TAG, NotifyLog.line(hex, tx.lastKey, tx.msSinceKey, StatusDecoder.candidate(bytes)))
         val decoded = StatusDecoder.decode(bytes)
-        if (StatusDecoder.VERIFIED && decoded != MassageStatus.UNKNOWN) {
-            bedStatus = decoded
-            publishMassage()
-        }
+        val summary = if (decoded == MassageStatus.UNKNOWN) null else decoded.summary()
+        Log.i(NOTIFY_TAG, NotifyLog.line(hex, tx.lastKey, tx.msSinceKey, summary))
+        shown.onReply(decoded)
     }
 
-    private fun publishMassage() {
-        val view = bedStatus?.let { MassageView(it, fromBed = true) }
-            ?: MassageView(MassageStatus(on = massage.on, timerMin = null, head = null, foot = null), fromBed = false)
+    /** Called by [MassageState] whenever what the screen shows changes; logged as BedUi for latency checks. */
+    private fun publishMassage(status: MassageStatus, source: MassageState.Source) {
+        Log.i(UI_TAG, "state ${status.uiSummary()} src=$source")
+        val view = MassageView(
+            status = status,
+            fromBed = source == MassageState.Source.BED || source == MassageState.Source.PREDICTED,
+            stale = source == MassageState.Source.STALE,
+        )
         _ui.update { it.copy(massage = view) }
     }
 
-    override fun press(cmd: BedCommand) = post {
-        if (!link.isReady) return@post
-        controller.press(cmd)
-        if (cmd.name.startsWith("MASSAGE_")) {
-            massage.onSent(cmd)
-            poller.afterMassageCommand()
-            publishMassage()
+    override fun press(cmd: BedCommand) {
+        Log.i(UI_TAG, "tap=${cmd.name}") // UI thread, on touch down: start of the latency measurement
+        post {
+            if (!link.isReady) return@post
+            controller.press(cmd) // the frame goes out first; the screen follows
+            if (cmd.name.startsWith("MASSAGE_")) {
+                massage.onSent(cmd)
+                shown.onKey(cmd)
+                poller.afterMassageCommand()
+            }
         }
     }
 
@@ -156,18 +176,23 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
      * PARAR: STOP plus the absolute all-massage-off frame (see [PararPolicy]).
      * Never the on/off toggle: from an unknown state it could turn massage ON.
      */
-    override fun stopAll() = post {
+    override fun stopAll() {
+        Log.i(UI_TAG, "tap=STOP")
+        post { stopAllNow() }
+    }
+
+    private fun stopAllNow() {
         if (!link.isReady) {
             controller.linkLost()
-            return@post
+            return
         }
-        val massageOff = PararPolicy.sendMassageOff(massage, bedStatus, StatusDecoder.VERIFIED)
+        val massageOff = PararPolicy.sendMassageOff(massage, shown.status, StatusDecoder.VERIFIED)
         controller.stopAll(massageOff)
         if (massageOff) {
             massage.onMassageOff()
+            shown.onAllOff()
             poller.afterMassageCommand()
         }
-        publishMassage()
     }
 
     override fun release(cmd: BedCommand) = post { controller.release(cmd) }
@@ -194,7 +219,6 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
 
     override fun dismissMessage() = _ui.update { it.copy(message = null) }
 
-    private fun hexToBytes(hex: String) = ByteArray(hex.length / 2) { i -> hex.substring(2 * i, 2 * i + 2).toInt(16).toByte() }
 
     private fun post(block: () -> Unit) {
         handler.post(block)

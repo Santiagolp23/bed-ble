@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Fake adb for smoke-testing device/a06-test.sh without a phone: simulates the app's log lines,
+the uiautomator dump and the bed's massage rules (docs/captures/status-format.md).
+State lives in $FAKE_DIR. FAKE_LOCKED=1 simulates a locked phone; FAKE_SLOW_MS adds UI latency;
+FAKE_WRONG_UI=1 makes the screen disagree with the bed."""
+import json, os, subprocess, sys, time
+
+D = os.environ["FAKE_DIR"]
+LOG, ST = os.path.join(D, "log"), os.path.join(D, "state.json")
+KEYS = {  # content-desc -> (command, bounds)
+    "Encender o apagar el masaje": ("MASSAGE_TOGGLE", (40, 1500, 400, 1600)),
+    "Tiempo de masaje: 10, 20 o 30 minutos": ("MASSAGE_TIMER", (400, 1350, 700, 1450)),
+    "Masaje de cabeza más fuerte": ("MASSAGE_HEAD_UP", (250, 1350, 380, 1450)),
+    "Masaje de pies más fuerte": ("MASSAGE_FOOT_UP", (900, 1350, 1040, 1450)),
+    "Modo de masaje siguiente": ("MASSAGE_MODE_NEXT", (900, 1500, 1040, 1600)),
+    "Parar todo": ("STOP", (40, 1900, 1040, 2050)),
+    "Subir cabeza": ("HEAD_UP", (40, 500, 250, 700)),
+}
+
+def load():
+    return json.load(open(ST)) if os.path.exists(ST) else {"on": 0, "left": 0, "mode": 1, "head": 0, "foot": 0}
+
+def save(s): json.dump(s, open(ST, "w"))
+
+def log(tag, msg, t):
+    with open(LOG, "a") as f: f.write(f"{t:.3f}  1234  1234 I {tag}: {msg}\n")
+
+def bucket(l): return 0 if l == 0 else 10 if l <= 600 else 20 if l <= 1200 else 30
+
+def ui(s): return f"on={s['on']} min={(s['left'] + 59) // 60} timer={bucket(s['left'])} mode={s['mode']} head={s['head']} foot={s['foot']}"
+
+def dec(s): return f"on={s['on']} left={s['left']} timer={bucket(s['left'])} mode={s['mode']} head={s['head']} foot={s['foot']}"
+
+def apply(s, cmd):
+    on = s["on"]
+    if cmd in ("STOP",): s.update(on=0, left=0, head=0, foot=0)
+    elif cmd == "MASSAGE_TOGGLE":
+        if on: s.update(on=0, left=0, head=0, foot=0)
+        else: s.update(on=1, left=599, foot=max(s["foot"], 1))
+    elif cmd == "MASSAGE_TIMER" and on:
+        b = bucket(s["left"]); s.update(left={10: 1199, 20: 1799}.get(b, 0)); s["on"] = 1 if s["left"] else 0
+        if not s["on"]: s.update(head=0, foot=0)
+    elif cmd == "MASSAGE_HEAD_UP": s.update(on=1, left=s["left"] or 599, head=3 if s["head"] == 1 else s["head"] + 1)
+    elif cmd == "MASSAGE_FOOT_UP": s.update(on=1, left=s["left"] or 599, foot=s["foot"] + 1)
+    elif cmd == "MASSAGE_MODE_NEXT": s["mode"] = s["mode"] % 3 + 1
+    elif cmd == "HEAD_UP": open(os.path.join(D, "MOTOR_TOUCHED"), "w").write("yes")
+
+def dump():
+    s = load(); shown = dict(s)
+    if os.environ.get("FAKE_WRONG_UI"): shown["on"] = 1 - s["on"]
+    nodes = ['<node text="Conectada" content-desc="" bounds="[0,0][300,100]"/>']
+    for desc, (_, (a, b, c, d)) in KEYS.items():
+        nodes.append(f'<node text="" content-desc="{desc}" bounds="[{a},{b}][{c},{d}]"/>')
+    nodes.append(f'<node text="{"encendido" if shown["on"] else "apagado"}" bounds="[0,0][1,1]"/>')
+    if shown["on"]: nodes.append(f'<node text="quedan {(s["left"] + 59) // 60} min" bounds="[0,0][1,1]"/>')
+    open(os.path.join(D, "ui.xml"), "w").write("<hierarchy>" + "".join(nodes) + "</hierarchy>")
+
+a = sys.argv[1:]
+if a[:1] == ["get-state"]: print("device")
+elif a[:1] == ["install"]: print("Success")
+elif a[:2] == ["logcat", "-c"]: open(LOG, "w").close()
+elif a[:1] == ["logcat"]:
+    open(LOG, "a").close(); os.execvp("tail", ["tail", "-f", "-n", "+1", LOG])
+elif a[:2] == ["exec-out", "cat"]: print(open(os.path.join(D, "ui.xml")).read())
+elif a[:2] == ["exec-out", "screencap"]: sys.stdout.write("PNG")
+elif a[:1] == ["shell"]:
+    cmd = " ".join(a[1:])
+    if cmd.startswith("dumpsys window"): print(f"isKeyguardShowing={'true' if os.environ.get('FAKE_LOCKED') else 'false'}")
+    elif cmd.startswith("dumpsys package"): print("    versionName=0.1.99")
+    elif cmd.startswith("uiautomator dump"): dump()
+    elif cmd.startswith("am start"):  # app connects and reports the initial state
+        t = time.time(); s = load(); log("BedNotify", f"rx=x after=none decoded={dec(s)}", t); log("BedUi", f"state {ui(s)} src=BED", t + 0.01)
+    elif cmd.startswith("input tap"):
+        x, y = map(int, a[3:5])
+        hit = [v for v in KEYS.values() if v[1][0] <= x <= v[1][2] and v[1][1] <= y <= v[1][3]]
+        if hit:
+            k = hit[0][0]; t = time.time(); s = load(); apply(s, k); save(s)
+            slow = int(os.environ.get("FAKE_SLOW_MS", "0")) / 1000
+            log("BedUi", f"tap={k}", t); log("BedNotify", f"tx={k}", t + 0.03)
+            log("BedUi", f"state {ui(s)} src=PREDICTED", t + 0.04 + slow)
+            log("BedNotify", f"rx=x after={k} +200ms decoded={dec(s)}", t + 0.25); log("BedUi", f"state {ui(s)} src=BED", t + 0.26 + slow)

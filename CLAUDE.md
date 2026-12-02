@@ -12,8 +12,10 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
   `ui/` (Compose; `HoldButton` sends STOP on lift or any cancel).
 - UI text: only `app/src/main/res/values/strings.xml`, mirrored in `COPY.md` (owner owns it); `checks/copy-gen`
   rewrites COPY.md's table after a strings change.
-- Massage: `MassageModel` (what we sent), `StatusPoller` (`00b0` every 2 s, never while busy), `StatusDecoder`
-  (claims nothing until `VERIFIED`; the hub decodes replies from `adb logcat -s BedNotify`). PARAR = `stopAll`.
+- Massage: `StatusDecoder` (17-byte reply, format in `docs/captures/status-format.md`), `MassageState` (what the
+  screen shows: instant prediction after a key, then the bed's reply; STALE after 5 s), `StatusPoller` (`00b0` every
+  2 s and 150 ms after a massage key, never while busy). Logs: `BedNotify` (tx/rx + decoded), `BedUi` (tap, shown
+  state). PARAR = `stopAll` (always sends ALL_MASSAGE_OFF).
 - `site/` download page; `checks/publish` copies the APK there and to `/mnt/shared/bed/` and (re)starts
   `preview-bed` on port 8740 → `http://pc:8740/`.
 - Signing: `keystore/debug.keystore` (public debug key, password `android`), committed on purpose so updates
@@ -25,6 +27,11 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
 - `checks/standard`: fast + `./gradlew assembleDebug lintDebug :core:test testDebugUnitTest` + APK permission
   allowlist. Needs Google Maven / Maven Central / Gradle plugin portal reachable (see below).
 - Then `checks/publish` for the APK + download page.
+- **Device tier (hub, before ANY version reaches the owner):** `device/a06-test.sh` on the Windows hub (Git Bash,
+  adb) against the real A06 + bed: massage keys + PARAR only (never motors/presets), checks screen == bed reply,
+  p50 tap->screen <= 400 ms, proof in `D:\shared\bed\device-proof\<version>\`. Refuses if the phone is locked.
+  `checks/publish` copies it to `/mnt/shared/bed/a06-test.sh`. Here, `device/test/smoke.sh` runs it against
+  `device/test/fake-adb` (part of `checks/standard`); key descriptions are kept in sync by `checks/lib/device-desc.sh`.
 - Toolchain lives in `~/.local/opt` (`checks/lib/ensure-jvm.sh`, `ensure-android.sh`). Gradle needs the
   proxy as JVM flags; `checks/lib/gradle.sh` passes them.
 

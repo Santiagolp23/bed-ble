@@ -10,6 +10,7 @@ mkdir -p site/public
 cp "$APK" site/public/bed-debug.apk
 sed "s/VERSION_PLACEHOLDER/0.1.$VC (versionCode $VC, $(date +%F))/" site/index.html > site/public/index.html
 cp "$APK" /mnt/shared/bed/bed-debug.apk
+cp device/a06-test.sh /mnt/shared/bed/a06-test.sh
 sha256sum site/public/bed-debug.apk | cut -c1-16
 echo "published versionCode $VC"
 # Start/restart the download page as a systemd --user service that outlives this session.

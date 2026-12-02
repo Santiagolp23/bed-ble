@@ -10,7 +10,7 @@ class StatusPoller(
     private val busy: () -> Boolean,
     private val sendQuery: () -> Unit,
     private val periodMs: Long = 2_000,
-    private val afterCmdMs: Long = 300,
+    private val afterCmdMs: Long = 150, // spec 004: confirm a massage key quickly
 ) {
     private var running = false
     private var startedAt = 0L

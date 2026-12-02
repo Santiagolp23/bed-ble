@@ -22,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
@@ -33,6 +34,7 @@ import kotlin.test.assertTrue
  * Copy is never hard-coded: texts are matched against the app's string resources.
  */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE) // real rendering for the proof screenshots
 @Config(qualifiers = "w360dp-h728dp-xxhdpi")
 class MassageLiveUiTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
