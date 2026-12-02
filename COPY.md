@@ -78,7 +78,7 @@ You own these words. Change the text column, tell me, and I'll update
 | `massage_left` | quedan %1$d min |
 | `massage_timer_next_off` | otro toque: apagar |
 | `massage_level` | nivel %1$d |
-| `massage_mode_level` | %1$d de 3 |
+| `massage_mode_level` | Modo %1$d |
 | `massage_no_reply` | Sin respuesta de la cama |
 | `desc_stop` | Parar todo |
 | `confirm_forget` | ¿Olvidar esta cama y buscar otra? |

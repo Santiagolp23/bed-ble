@@ -204,6 +204,7 @@ fun SplitKey(
     plusDescription: String? = null,
     detail: String? = null,
     detailTag: String? = null,
+    labelTag: String? = null,
     lit: Boolean = false,
     fireOnDown: Boolean = false,
 ) {
@@ -222,7 +223,10 @@ fun SplitKey(
         Box(Modifier.width(2.dp))
         Column(Modifier.weight(1.6f), horizontalAlignment = Alignment.CenterHorizontally) {
             val tint = if (lit) Glow else colors.onSurface
-            Text(label, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            Text(
+                label, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                modifier = if (labelTag != null) Modifier.testTag(labelTag) else Modifier,
+            )
             if (detail != null) {
                 Text(
                     detail,

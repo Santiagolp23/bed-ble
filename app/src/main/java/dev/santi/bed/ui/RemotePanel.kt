@@ -170,14 +170,14 @@ fun MassagePanel(ui: UiState, enabled: Boolean, vm: BedActions) {
                 }
             }
             SplitKey(
-                stringResource(R.string.massage_mode), "◀", "▶", enabled,
+                status.mode?.let { stringResource(R.string.massage_mode_level, it) } ?: stringResource(R.string.massage_mode),
+                "◀", "▶", enabled,
                 onMinus = { vm.press(BedCommand.MASSAGE_MODE_PREV) }, onPlus = { vm.press(BedCommand.MASSAGE_MODE_NEXT) },
                 minusTag = keyTag(BedCommand.MASSAGE_MODE_PREV), plusTag = keyTag(BedCommand.MASSAGE_MODE_NEXT),
                 modifier = Modifier.weight(1.6f).height(56.dp),
                 minusDescription = stringResource(R.string.desc_massage_mode_prev),
                 plusDescription = stringResource(R.string.desc_massage_mode_next),
-                detail = status.mode?.let { stringResource(R.string.massage_mode_level, it) },
-                detailTag = "level_mode",
+                labelTag = "level_mode", // "Modo N": the bed's range is unknown, so no maximum (spec 005)
                 lit = on,
                 fireOnDown = true,
             )

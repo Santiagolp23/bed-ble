@@ -135,10 +135,12 @@ class MassageLiveUiTest {
     }
 
     @Test
-    fun `AC-24 the mode 1 to 3 is shown`() {
-        for (m in 1..3) {
+    fun `AC-27 the mode is shown as Modo N with no maximum`() {
+        for (m in 1..5) {
             show(fromBed(bedOn(599, 10, mode = m)))
-            assertTrue(text("level_mode").contains(m.toString()), "mode $m: '${text("level_mode")}'")
+            val shown = text("level_mode")
+            assertTrue(shown.contains("Modo $m"), "mode $m: '$shown'")
+            assertTrue(!shown.contains(" de "), "mode $m claims a maximum: '$shown'")
         }
     }
 

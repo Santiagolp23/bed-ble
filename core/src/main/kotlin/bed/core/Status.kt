@@ -2,7 +2,7 @@ package bed.core
 
 /**
  * Massage state as the bed reports it; null = not known.
- * [timerMin] is the 10/20/30 light (0 = off) derived from [remainingSec]; [mode] 1..3.
+ * [timerMin] is the 10/20/30 light (0 = off) derived from [remainingSec]; [mode] as reported (seen 1..4).
  */
 data class MassageStatus(
     val on: Boolean?,

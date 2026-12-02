@@ -78,7 +78,7 @@
     <string name="massage_left">quedan %1$d min</string>
     <string name="massage_timer_next_off">otro toque: apagar</string>
     <string name="massage_level">nivel %1$d</string>
-    <string name="massage_mode_level">%1$d de 3</string>
+    <string name="massage_mode_level">Modo %1$d</string>
     <string name="massage_no_reply">Sin respuesta de la cama</string>
     <string name="desc_stop">Parar todo</string>
     <string name="confirm_forget">¿Olvidar esta cama y buscar otra?</string>
