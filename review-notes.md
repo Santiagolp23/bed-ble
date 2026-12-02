@@ -10,3 +10,9 @@
 - Prior blockers: none (round 1 was clean).
 - choose() connects directly, but a retry left queued from a deferred scanForChoice can still fire later. That is harmless, because start() sees gatt != null and only re-reports CONNECTING.
 - RECEIVER_EXPORTED for ACTION_STATE_CHANGED is fine: it is a protected system broadcast.
+
+## 2026-12-01 iter/001-bed-app: hub decision
+- B-1 fix (ScanPacer + test) accepted by the hub under ADR 0019 (personal low-risk project); no third round.
+- After round 2, these commits were NOT seen by the reviewer: Android SDK/build fixes, lint warnings as errors,
+  UI fixes (text colour via Surface, disabled alpha, 2-column presets), BedActions interface, Robolectric UI tests.
+  They are covered by checks/standard (49 tests, lint clean). History was rewritten to move the CI workflow to ci/.
