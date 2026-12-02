@@ -5,6 +5,7 @@ import android.graphics.Color
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.view.drawToBitmap
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
@@ -80,8 +81,10 @@ class BedScreenTest {
         rule.waitForIdle()
         val bmp = rule.activity.window.decorView.drawToBitmap()
         val labels = listOf(R.string.section_positions, R.string.col_head, R.string.massage_source_app, R.string.msg_not_found)
-        for (id in labels) {
-            val b = rule.onNodeWithText(str(id)).fetchSemanticsNode().boundsInWindow
+        // The label itself: the topmost match (a disabled key may reuse the word, dimmed on purpose).
+        val nodes = labels.map { id -> id to rule.onAllNodesWithText(str(id)).fetchSemanticsNodes().minBy { it.boundsInWindow.top } }
+        for ((id, node) in nodes) {
+            val b = node.boundsInWindow
             var bright = 0
             for (x in b.left.toInt() until b.right.toInt().coerceAtMost(bmp.width)) {
                 for (y in b.top.toInt() until b.bottom.toInt().coerceAtMost(bmp.height)) {

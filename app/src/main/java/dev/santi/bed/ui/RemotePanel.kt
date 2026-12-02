@@ -47,9 +47,8 @@ private val HOLD_COLUMNS = listOf(
 private fun SectionTitle(res: Int) {
     Text(
         stringResource(res),
-        fontSize = 13.sp,
+        fontSize = 15.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = 3.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
@@ -64,23 +63,23 @@ fun ColumnScope.PositionsPanel(ui: UiState, enabled: Boolean, vm: BedActions) {
     SectionTitle(R.string.section_positions)
     KeyRow {
         TapKey(enabled, { vm.press(BedCommand.MEMORY) }, Modifier.weight(1f).testTag(keyTag(BedCommand.MEMORY)), description = stringResource(R.string.desc_memory)) {
-            KeyText(stringResource(R.string.key_memory), it, 20, bold = true)
+            KeyText(stringResource(R.string.key_memory), it, 17, bold = true)
         }
-        TapKey(enabled, { vm.press(BedCommand.LIGHT) }, Modifier.weight(1f).testTag(keyTag(BedCommand.LIGHT)), description = stringResource(R.string.desc_light)) {
-            FlashlightIcon(it)
+        TapKey(enabled, { vm.press(BedCommand.LIGHT) }, Modifier.weight(1f).testTag(keyTag(BedCommand.LIGHT)), description = stringResource(R.string.key_light)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlashlightIcon(it, size = 26.dp)
+                KeyText(stringResource(R.string.key_light), it, 17, bold = true)
+            }
         }
     }
     Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         HOLD_COLUMNS.forEach { col -> HoldColumnKeys(col, ui, enabled, vm, Modifier.weight(1f).fillMaxHeight()) }
     }
     KeyRow {
-        Preset(BedCommand.ZERO_G, enabled, vm, R.string.desc_zero_g) { KeyText(stringResource(R.string.key_zero_g), it, 19, bold = true) }
-        Preset(BedCommand.FLAT, enabled, vm, R.string.desc_flat) { KeyText(stringResource(R.string.key_flat), it, 17, bold = true) }
+        Preset(BedCommand.ZERO_G, enabled, vm, R.string.desc_zero_g) { KeyText(stringResource(R.string.key_zero_g), it, 15, bold = true) }
+        Preset(BedCommand.FLAT, enabled, vm, R.string.desc_flat) { KeyText(stringResource(R.string.key_flat), it, 15, bold = true) }
         Preset(BedCommand.ANTI_SNORE, enabled, vm, R.string.desc_anti_snore) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                KeyText(stringResource(R.string.key_anti_snore), it, 13, bold = true)
-                BedIcon(BedPose.HEAD, up = null, color = it, size = 28.dp)
-            }
+            KeyText(stringResource(R.string.key_anti_snore), it, 14, bold = true)
         }
     }
     KeyRow {
@@ -102,7 +101,12 @@ private fun HoldColumnKeys(col: HoldColumn, ui: UiState, enabled: Boolean, vm: B
                 onCancel = vm::stop,
                 modifier = Modifier.fillMaxWidth().weight(1f).testTag(keyTag(cmd)),
                 description = stringResource(desc),
-            ) { BedIcon(col.pose, up, it) }
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    BedIcon(col.pose, up, it, size = 36.dp)
+                    KeyText(stringResource(if (up) R.string.key_up else R.string.key_down), it, 14)
+                }
+            }
         }
     }
 }
@@ -150,8 +154,8 @@ fun MassagePanel(ui: UiState, enabled: Boolean, vm: BedActions) {
                 minusDescription = stringResource(R.string.desc_massage_head_down),
                 plusDescription = stringResource(R.string.desc_massage_head_up),
             )
-            TapKey(enabled, { vm.press(BedCommand.MASSAGE_TIMER) }, Modifier.weight(0.8f).height(52.dp).testTag(keyTag(BedCommand.MASSAGE_TIMER)), description = stringResource(R.string.desc_massage_timer)) {
-                KeyText(stringResource(R.string.massage_timer), it, 13, bold = true)
+            TapKey(enabled, { vm.press(BedCommand.MASSAGE_TIMER) }, Modifier.weight(1.15f).height(52.dp).testTag(keyTag(BedCommand.MASSAGE_TIMER)), description = stringResource(R.string.desc_massage_timer)) {
+                KeyText(stringResource(R.string.massage_timer), it, 12, bold = true)
             }
             SplitKey(
                 stringResource(R.string.massage_foot), "−", "+", enabled,
@@ -165,13 +169,13 @@ fun MassagePanel(ui: UiState, enabled: Boolean, vm: BedActions) {
         KeyRow {
             TapKey(
                 enabled, { vm.press(BedCommand.MASSAGE_TOGGLE) },
-                Modifier.weight(1f).height(52.dp).testTag(keyTag(BedCommand.MASSAGE_TOGGLE)),
+                Modifier.weight(1.4f).height(52.dp).testTag(keyTag(BedCommand.MASSAGE_TOGGLE)),
                 lit = status.on == true,
                 description = stringResource(R.string.desc_massage_toggle),
                 state = stringResource(onOffState(status.on)),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    KeyText(stringResource(R.string.massage_onoff), it, 15, bold = true)
+                    KeyText(stringResource(R.string.massage_onoff), it, 14, bold = true)
                     KeyText(stringResource(onOffState(status.on)), it, 11)
                 }
             }
@@ -179,7 +183,7 @@ fun MassagePanel(ui: UiState, enabled: Boolean, vm: BedActions) {
                 stringResource(R.string.massage_mode), "◀", "▶", enabled,
                 onMinus = { vm.press(BedCommand.MASSAGE_MODE_PREV) }, onPlus = { vm.press(BedCommand.MASSAGE_MODE_NEXT) },
                 minusTag = keyTag(BedCommand.MASSAGE_MODE_PREV), plusTag = keyTag(BedCommand.MASSAGE_MODE_NEXT),
-                modifier = Modifier.weight(1.8f).height(52.dp),
+                modifier = Modifier.weight(1.6f).height(52.dp),
                 minusDescription = stringResource(R.string.desc_massage_mode_prev),
                 plusDescription = stringResource(R.string.desc_massage_mode_next),
             )

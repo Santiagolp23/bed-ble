@@ -3,6 +3,13 @@
 > Owner: Santi · Status: approved · Date: 2026-12-01
 > From the owner's test of v0.1.11 (via hub): BUG 1, BUG 2, ISSUE 3. Items the worker added on its own are ✏️.
 
+## 0. Owner summary
+- PARAR now also turns massage off with an "all massage off" signal that can't turn it on (never the on/off toggle).
+- The app asks the bed for massage status every 2 s and logs the replies (tag BedNotify) so the hub can decode them;
+  until then the massage state shown is only "según la app".
+- New one-screen layout in the remote's order; the bed is remembered and "Cambiar cama" asks first.
+- Assumptions to confirm on the bed: the massage-off signal works on this box (A-8); the reply format (A-9).
+
 ## 1. Problem and user
 - **Who**: the owner in bed, who already knows the physical RF42 remote (`/mnt/shared/bed/remote-rf42.jpg`).
 - **Job**: stop everything (including massage) with one button; see massage state; find buttons where the remote has them.
