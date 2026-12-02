@@ -30,6 +30,9 @@ data class MassageStatus(
     }
 }
 
+/** Head and foot position as the bed reports them (raw units; the maximum is not known yet). */
+data class BedPositions(val head: Int, val foot: Int)
+
 /**
  * The single place that turns a status notification into state. Format decoded by the hub from a real
  * capture (docs/captures/status-format.md): 17 bytes, header a5 0b 0e 00; bytes 4-5 seconds left
@@ -49,6 +52,8 @@ object StatusDecoder {
 
     /** Minutes left, rounded up (599 s -> 10). */
     fun minutesLeft(sec: Int): Int = (sec.coerceAtLeast(0) + 59) / 60
+
+    fun positions(bytes: ByteArray): BedPositions? = TODO()
 
     fun decode(bytes: ByteArray): MassageStatus {
         if (bytes.size != 17 || !bytes.copyOfRange(0, 4).contentEquals(HEADER)) return MassageStatus.UNKNOWN

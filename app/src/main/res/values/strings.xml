@@ -84,6 +84,10 @@
     <string name="sim_label">SIMULADO</string>
     <string name="massage_pending">…</string>
     <string name="massage_mode_pending">Modo …</string>
+    <string name="pos_head">Cabeza %1$d</string>
+    <string name="pos_foot">Pies %1$d</string>
+    <string name="pos_head_unknown">Cabeza –</string>
+    <string name="pos_foot_unknown">Pies –</string>
     <string name="confirm_forget">¿Olvidar esta cama y buscar otra?</string>
     <string name="action_forget_yes">Sí, olvidar</string>
     <string name="action_forget_no">No</string>

@@ -81,4 +81,21 @@ class HoldButtonTest {
         rule.onNodeWithText("tap").performTouchInput { down(center); up() }
         assertEquals(listOf("tap"), log)
     }
+
+    /**
+     * B5 (hub, A06 sim, v0.1.47): sliding from Subir cabeza to Memoria, STOP came ~0.4 s after the finger left the
+     * key: Compose keeps a press alive up to 24 dp outside the key ("extended touch padding"). A hold must end at
+     * the key's visible edge.
+     */
+    @Test
+    fun `B5 sliding just past the visible edge cancels`() {
+        setUp()
+        rule.onNodeWithText("hold").performTouchInput {
+            down(center)
+            moveTo(Offset(center.x, height + 8f)) // 8 px below the key: inside Compose's extended padding
+        }
+        rule.waitForIdle()
+        assertEquals(listOf("press", "cancel"), log)
+        rule.onNodeWithText("hold").performTouchInput { up() }
+    }
 }

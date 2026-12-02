@@ -54,6 +54,8 @@ data class UiState(
     val active: BedCommand? = null,
     @param:StringRes val message: Int? = null,
     val massage: MassageView = MassageView(),
+    /** Head/foot position from the bed's status reply (raw units, maximum unknown), null until known. */
+    val positions: bed.core.BedPositions? = null,
 )
 
 /** What the screen can ask for. [BedViewModel] is the real one; UI tests use a recorder. */

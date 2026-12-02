@@ -83,6 +83,15 @@ class SimRig(val latencyMs: Long = 200) {
         return last
     }
 
+    /** Sends a status query and returns the raw reply bytes. */
+    fun queryRaw(): ByteArray {
+        val before = replies.size
+        sendHex(Frames.STATUS_QUERY)
+        waitMs(latencyMs)
+        assertTrue(replies.size > before, "no reply to 00b0 within $latencyMs ms")
+        return replies.last().second
+    }
+
     /** Sends a status query and returns the decoded reply that arrives after the latency. */
     fun query(): MassageStatus {
         val before = replies.size

@@ -84,6 +84,10 @@ You own these words. Change the text column, tell me, and I'll update
 | `sim_label` | SIMULADO |
 | `massage_pending` | … |
 | `massage_mode_pending` | Modo … |
+| `pos_head` | Cabeza %1$d |
+| `pos_foot` | Pies %1$d |
+| `pos_head_unknown` | Cabeza – |
+| `pos_foot_unknown` | Pies – |
 | `confirm_forget` | ¿Olvidar esta cama y buscar otra? |
 | `action_forget_yes` | Sí, olvidar |
 | `action_forget_no` | No |

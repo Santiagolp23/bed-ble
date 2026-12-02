@@ -36,6 +36,8 @@ class BedController(
     private val sink: FrameSink,
     private val scheduler: Scheduler,
     private val timing: Timing = Timing(),
+    /** Called after each motor frame of a hold is sent (status queries fit in between, spec 009). */
+    private val onMotorFrame: (BedCommand) -> Unit = {},
     private val listener: (ControllerEvent) -> Unit = {},
 ) {
     private var current: BedCommand? = null
