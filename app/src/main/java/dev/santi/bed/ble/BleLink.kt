@@ -19,6 +19,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
+import android.os.SystemClock
 import bed.core.FrameSink
 import dev.santi.bed.BedPrefs
 import java.io.IOException
@@ -33,6 +34,8 @@ private const val FIND_TIMEOUT_MS = 6_000L
 private const val CONNECT_TIMEOUT_MS = 12_000L
 private const val RETRY_MS = 3_000L
 private const val RELEASE_DELAY_MS = 150L
+// Android silently drops scans after 5 starts in 30 s; keep starts at least this far apart.
+private const val MIN_SCAN_GAP_MS = 6_500L
 
 fun hasBlePermissions(ctx: Context): Boolean =
     listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
@@ -57,6 +60,7 @@ class BleLink(
     private var writeChar: BluetoothGattCharacteristic? = null
     private var foreground = false
     private var scanning = false
+    private var lastScanStart = -MIN_SCAN_GAP_MS
     private val found = linkedMapOf<String, FoundBed>()
 
     var isReady = false
@@ -97,10 +101,12 @@ class BleLink(
         }
     }
 
+    /** The user picked a bed from the scan list: it is advertising right now, so connect directly. */
     fun choose(address: String) {
+        val bt = adapter ?: return
         stopScan()
         prefs.address = address
-        start()
+        if (foreground && gatt == null) connect(bt.getRemoteDevice(address)) else start()
     }
 
     fun forgetBed() {
@@ -181,6 +187,13 @@ class BleLink(
     private fun startScan(filters: List<ScanFilter>?) {
         val scanner = adapter?.bluetoothLeScanner ?: return onFindTimeout()
         stopScan()
+        val wait = lastScanStart + MIN_SCAN_GAP_MS - SystemClock.elapsedRealtime()
+        if (wait > 0) {
+            handler.removeCallbacks(findTimeout)
+            handler.postDelayed(retry, wait)
+            return
+        }
+        lastScanStart = SystemClock.elapsedRealtime()
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
         scanner.startScan(filters, settings, scanCallback)
         scanning = true
@@ -269,7 +282,7 @@ class BleLink(
         if (wasReady) onLinkLost()
         if (!foreground) return
         onState(if (wasReady) LinkState.SEARCHING else LinkState.REFUSED)
-        handler.postDelayed(retry, if (wasReady) 0 else RETRY_MS)
+        handler.postDelayed(retry, RETRY_MS)
     }
 
     private fun onConnectFailed() {

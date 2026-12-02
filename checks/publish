@@ -12,3 +12,5 @@ sed "s/VERSION_PLACEHOLDER/0.1.$VC (versionCode $VC, $(date +%F))/" site/index.h
 cp "$APK" /mnt/shared/bed/bed-debug.apk
 sha256sum site/public/bed-debug.apk | cut -c1-16
 echo "published versionCode $VC"
+# Start/restart the download page as a systemd --user service that outlives this session.
+PREVIEW_PORT=${PREVIEW_PORT:-8740} PREVIEW_CMD="python3 -I site/serve.py" checks/preview

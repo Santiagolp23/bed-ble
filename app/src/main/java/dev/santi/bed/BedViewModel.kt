@@ -61,7 +61,7 @@ class BedViewModel(app: Application) : AndroidViewModel(app) {
     init {
         ContextCompat.registerReceiver(
             app, btReceiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), null, handler,
-            ContextCompat.RECEIVER_NOT_EXPORTED,
+            ContextCompat.RECEIVER_EXPORTED, // protected system broadcast: only the Bluetooth stack can send it
         )
     }
 

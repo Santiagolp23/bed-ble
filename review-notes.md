@@ -1,0 +1,7 @@
+
+## 2026-12-01 iter/001-bed-app round 1
+- BleLink.onDisconnected retries straight away (delay 0) after an unexpected disconnect from CONNECTED, but ✏️ A-6 says every 3 s. Later retries do wait 3 s because of the find timeout, so this is minor.
+- BleLink.start() restarts the scan every time it runs (onForeground, Bluetooth STATE_ON, permission result). Android allows about 5 scan starts per 30 s. If that limit is hit the scan silently returns no results, and the user would wrongly see NOT_FOUND / 'busy or out of range'.
+- BleLink.send can block the BLE handler thread for up to ~90 ms with Thread.sleep while retrying writes. A timer task such as a STOP due at the same moment runs late by that much. No failure seen, only reduced timing margin.
+- Because of onWindowFocusChanged(false) → vm.stop(), any focus loss sends STOP, including a notification heads-up taking focus mid-hold. That is the safe direction, but it may look like a spurious stop during the owner's test.
+- site/serve.py listens on 0.0.0.0 by default. It only serves site/public (the APK and index), so this is fine on a LAN; just be aware of it.

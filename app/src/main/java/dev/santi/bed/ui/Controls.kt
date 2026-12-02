@@ -1,6 +1,9 @@
 package dev.santi.bed.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -70,20 +73,16 @@ fun HoldButton(
     Pad(text, enabled, highlight = pressed || active, modifier.then(gestures))
 }
 
-/** One tap = one command (fires on finger down, like the remote). */
+/**
+ * One tap = one command. Fires on lift (a normal click), so starting a scroll on a preset
+ * never sends it: presets travel all the way once started.
+ */
 @Composable
 fun TapButton(text: String, enabled: Boolean, onTap: () -> Unit, modifier: Modifier = Modifier) {
-    var pressed by remember { mutableStateOf(false) }
-    val tap by rememberUpdatedState(onTap)
-    val gestures = if (!enabled) Modifier else Modifier.pointerInput(Unit) {
-        awaitEachGesture {
-            awaitFirstDown().consume()
-            pressed = true
-            tap()
-            try { waitForUpOrCancellation() } finally { pressed = false }
-        }
-    }
-    Pad(text, enabled, highlight = pressed, modifier.then(gestures))
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val click = Modifier.clickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onTap)
+    Pad(text, enabled, highlight = pressed, modifier.then(click))
 }
 
 @Composable
