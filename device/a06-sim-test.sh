@@ -13,7 +13,7 @@
 #   Everything: about 8 minutes.
 #
 # Records the screen (3-minute segments, adb screenrecord's limit) and pulls videos, logcat, the raw
-# instrumentation output and a JUnit XML into /d/exchange/bed/device-proof/<version>-sim/.
+# instrumentation output and a JUnit XML into /d/exchange/bed/device-proof/<version>-sim/<date-time>[-<classes>]/.
 # Env: ADB (default "/c/Program Files/platform-tools/adb.exe"), OUT_ROOT (default /d/exchange/bed/device-proof).
 # Exit: 0 PASS, 1 FAIL, 2 refused (locked phone, no phone, missing APK).
 set -uo pipefail
@@ -45,7 +45,10 @@ adb install -r "$(winpath "$APK")" | tr -d '\r' | tail -1
 adb install -r -t "$(winpath "$TEST_APK")" | tr -d '\r' | tail -1
 VERSION=$(sh_ dumpsys package "$PKG" | sed -n 's/.*versionName=\([^ ]*\).*/\1/p' | head -1)
 [[ -n $VERSION ]] || { echo "FAIL: sim app not installed"; exit 1; }
-OUT="$OUT_ROOT/${VERSION%-sim}-sim"; mkdir -p "$OUT"
+# One folder per run (a second run must not overwrite the first): <version>-sim/<date-time>[-<classes>]
+RUN="$(date +%Y%m%d-%H%M%S)"
+[[ -n $CLASS ]] && RUN+="-$(sed 's/dev\.santi\.bed\.sim\.//g; s/[^A-Za-z0-9,]//g; s/,/+/g' <<<"$CLASS")"
+OUT="$OUT_ROOT/${VERSION%-sim}-sim/$RUN"; mkdir -p "$OUT"
 echo "== version $VERSION, proof in $OUT"
 # Diagnostic for B1: a still finger sends no input events, so the screen may time out mid-hold.
 echo "screen_off_timeout: $(sh_ settings get system screen_off_timeout) ms" | tee "$OUT/phone.txt"

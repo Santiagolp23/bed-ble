@@ -15,6 +15,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 class SystemTouch(private val rule: SimRule) {
     private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
     private var downTime = 0L
+
+    /** Event time of the last finger-down, to measure the app's reaction from the touch itself. */
+    var lastDownAt = 0L
+        private set
     private val pointers = linkedMapOf<Int, Pair<Float, Float>>() // pointer id -> screen position
 
     /** Center of the node tagged [tag], in screen pixels. */
@@ -29,14 +33,17 @@ class SystemTouch(private val rule: SimRule) {
         val first = pointers.isEmpty()
         if (first) downTime = SystemClock.uptimeMillis()
         pointers[id] = p
+        lastDownAt = SystemClock.uptimeMillis()
         val action = if (first) MotionEvent.ACTION_DOWN else MotionEvent.ACTION_POINTER_DOWN or (pointers.keys.indexOf(id) shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
         inject(action)
     }
 
-    /** Moves pointer [id] by (dx, dy) pixels (dy far beyond the key = slide off). */
-    fun moveBy(dx: Float, dy: Float, id: Int = 0) {
-        val (x, y) = pointers.getValue(id)
-        pointers[id] = (x + dx) to (y + dy)
+    /**
+     * Slides pointer [id] onto the center of the node tagged [tag]. Stays on screen: v0.1.45 moved 1500 px down
+     * from Subir cabeza, off the A06's 1600 px screen, and the system refused the event.
+     */
+    fun moveTo(tag: String, id: Int = 0) {
+        pointers[id] = center(tag)
         inject(MotionEvent.ACTION_MOVE)
     }
 
