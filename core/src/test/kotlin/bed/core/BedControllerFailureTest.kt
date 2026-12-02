@@ -60,6 +60,17 @@ class BedControllerFailureTest {
     }
 
     @Test
+    fun `AC-8 a failed first frame attempts one STOP and schedules nothing`() {
+        rig.sink.failWhen = { index, _ -> index == 0 }
+        rig.ctl.press(HEAD_UP)
+        rig.sched.advanceTo(60_000)
+        val attempts = rig.sink.attempts.map { Triple(it.t, it.hex, it.ok) }
+        assertEquals(listOf(Triple(0L, HEAD_UP.hex.lowercase(), false), Triple(0L, stopHex, true)), attempts)
+        assertEquals(1, sendFailures().size)
+        assertNull(rig.ctl.active)
+    }
+
+    @Test
     fun `AC-9 link lost while holding sends nothing more`() {
         rig.ctl.press(HEAD_UP)
         rig.sched.advanceTo(500)

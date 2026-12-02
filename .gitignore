@@ -46,3 +46,4 @@ local.properties
 !site/.keep
 .kotlin/
 .idea/
+site/public/

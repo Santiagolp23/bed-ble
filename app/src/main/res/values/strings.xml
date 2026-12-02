@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- All UI text. Mirrored in COPY.md (checks/lib/copy-sync.sh keeps them equal). -->
+<resources>
+    <string name="app_name">Cama</string>
+
+    <string name="status_connected">Conectada</string>
+    <string name="status_connecting">Conectando…</string>
+    <string name="status_searching">Buscando la cama…</string>
+    <string name="status_choose">Elige tu cama</string>
+    <string name="status_bt_off">Bluetooth apagado</string>
+    <string name="status_no_permission">Falta permiso</string>
+    <string name="status_not_found">No encuentro la cama</string>
+    <string name="status_refused">Cama ocupada</string>
+    <string name="status_paused">En pausa</string>
+
+    <string name="msg_not_found">Está fuera de alcance o conectada a otro teléfono. Si la app OKIN está abierta, ciérrala. Sigo intentando.</string>
+    <string name="msg_refused">Otro teléfono o la app OKIN está conectada a la cama. Ciérrala y espera unos segundos. Sigo intentando.</string>
+    <string name="msg_bt_off">Enciende el Bluetooth para controlar la cama.</string>
+    <string name="msg_no_permission">La app necesita el permiso \"Dispositivos cercanos\" para hablar con la cama.</string>
+    <string name="msg_choose">Toca tu cama en la lista. Su nombre empieza por \"Smartbed\".</string>
+    <string name="msg_none_found">Todavía no aparece ninguna cama. Acércate y revisa que esté enchufada.</string>
+    <string name="msg_cap">Se detuvo sola: máximo 30 segundos seguidos.</string>
+    <string name="msg_send_failed">No se pudo enviar la orden. Se detuvo todo.</string>
+
+    <string name="action_enable_bt">Encender Bluetooth</string>
+    <string name="action_grant">Dar permiso</string>
+    <string name="action_open_settings">Abrir ajustes</string>
+    <string name="device_item">%1$s · %2$s</string>
+    <string name="action_change_bed">Cambiar cama</string>
+
+    <string name="hint_hold">Mantén presionado para mover. Suelta para parar.</string>
+    <string name="section_move">Movimiento</string>
+    <string name="section_presets">Posiciones</string>
+    <string name="section_massage">Masaje</string>
+
+    <string name="row_head">Cabeza</string>
+    <string name="row_foot">Pies</string>
+    <string name="row_both">Cabeza y pies</string>
+    <string name="row_tilt">Inclinación de cabeza</string>
+    <string name="btn_up">▲ Subir</string>
+    <string name="btn_down">▼ Bajar</string>
+
+    <string name="preset_flat">Plana</string>
+    <string name="preset_zero_g">Gravedad cero</string>
+    <string name="preset_lounge">Descanso</string>
+    <string name="preset_tv">TV/PC</string>
+    <string name="preset_anti_snore">Antirronquido</string>
+    <string name="preset_memory">Memoria</string>
+    <string name="btn_light">Luz</string>
+
+    <string name="massage_toggle">Encender/apagar</string>
+    <string name="massage_timer">Temporizador</string>
+    <string name="massage_head_up">Cabeza +</string>
+    <string name="massage_head_down">Cabeza −</string>
+    <string name="massage_foot_up">Pies +</string>
+    <string name="massage_foot_down">Pies −</string>
+    <string name="massage_mode_prev">◀ Modo</string>
+    <string name="massage_mode_next">Modo ▶</string>
+
+    <string name="btn_stop">PARAR</string>
+</resources>
