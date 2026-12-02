@@ -17,6 +17,7 @@ import bed.core.ControllerEvent
 import bed.core.Frames
 import bed.core.MassageModel
 import bed.core.NotifyLog
+import bed.core.PararPolicy
 import bed.core.StatusDecoder
 import bed.core.StatusPoller
 import bed.core.MassageStatus
@@ -152,7 +153,7 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
     }
 
     /**
-     * PARAR: STOP, plus the absolute all-massage-off frame unless we know massage is already off.
+     * PARAR: STOP plus the absolute all-massage-off frame (see [PararPolicy]).
      * Never the on/off toggle: from an unknown state it could turn massage ON.
      */
     override fun stopAll() = post {
@@ -160,9 +161,9 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
             controller.linkLost()
             return@post
         }
-        val knownOff = bedStatus?.on == false || (bedStatus == null && massage.knownOff)
-        controller.stopAll(massageOff = !knownOff)
-        if (!knownOff) {
+        val massageOff = PararPolicy.sendMassageOff(massage, bedStatus, StatusDecoder.VERIFIED)
+        controller.stopAll(massageOff)
+        if (massageOff) {
             massage.onMassageOff()
             poller.afterMassageCommand()
         }

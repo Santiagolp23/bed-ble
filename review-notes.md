@@ -16,3 +16,8 @@
 - After round 2, these commits were NOT seen by the reviewer: Android SDK/build fixes, lint warnings as errors,
   UI fixes (text colour via Surface, disabled alpha, 2-column presets), BedActions interface, Robolectric UI tests.
   They are covered by checks/standard (49 tests, lint clean). History was rewritten to move the CI workflow to ci/.
+
+## 2026-12-01 iter/002-remote-layout round 1
+- BedViewModel.stopAll marks massage as off even when the ALL_MASSAGE_OFF send failed (SendFailed). Combined with the knownOff shortcut, a later PARAR would also skip the off frame.
+- BedViewModel.press calls massage.onSent even when link/controller send fails, so the app's massage record can drift from what was actually sent.
+- BleLink.closeGatt does not remove the readyFallback callback. A fallback left over from an earlier connection attempt could mark a later connection ready before its notification subscription is confirmed (A-13).

@@ -328,6 +328,7 @@ class BleLink(
 
     private fun closeGatt() {
         handler.removeCallbacks(connectTimeout)
+        handler.removeCallbacks(readyFallback)
         isReady = false
         writeChar = null
         gatt?.let {
