@@ -28,34 +28,56 @@
     <string name="device_item">%1$s · %2$s</string>
     <string name="action_change_bed">Cambiar cama</string>
 
-    <string name="hint_hold">Mantén presionado para mover. Suelta para parar.</string>
-    <string name="section_move">Movimiento</string>
-    <string name="section_presets">Posiciones</string>
-    <string name="section_massage">Masaje</string>
-
-    <string name="row_head">Cabeza</string>
-    <string name="row_foot">Pies</string>
-    <string name="row_both">Cabeza y pies</string>
-    <string name="row_tilt">Inclinación de cabeza</string>
-    <string name="btn_up">▲ Subir</string>
-    <string name="btn_down">▼ Bajar</string>
-
-    <string name="preset_flat">Plana</string>
-    <string name="preset_zero_g">Gravedad cero</string>
-    <string name="preset_lounge">Descanso</string>
-    <string name="preset_tv">TV/PC</string>
-    <string name="preset_anti_snore">Antirronquido</string>
-    <string name="preset_memory">Memoria</string>
-    <string name="btn_light">Luz</string>
-
-    <string name="massage_toggle">Encender/apagar</string>
-    <string name="massage_timer">Temporizador</string>
-    <string name="massage_head_up">Cabeza +</string>
-    <string name="massage_head_down">Cabeza −</string>
-    <string name="massage_foot_up">Pies +</string>
-    <string name="massage_foot_down">Pies −</string>
-    <string name="massage_mode_prev">◀ Modo</string>
-    <string name="massage_mode_next">Modo ▶</string>
+    <!-- Remote-style panel (mirrors the RF42 remote) -->
+    <string name="section_positions">POSICIONES</string>
+    <string name="section_massage">MASAJE</string>
+    <string name="key_memory">M</string>
+    <string name="desc_memory">Memoria</string>
+    <string name="desc_light">Luz</string>
+    <string name="col_head">Cabeza</string>
+    <string name="col_tilt">Inclinar</string>
+    <string name="col_foot">Pies</string>
+    <string name="col_both">Ambos</string>
+    <string name="desc_head_up">Subir cabeza</string>
+    <string name="desc_head_down">Bajar cabeza</string>
+    <string name="desc_tilt_up">Subir inclinación de cabeza</string>
+    <string name="desc_tilt_down">Bajar inclinación de cabeza</string>
+    <string name="desc_foot_up">Subir pies</string>
+    <string name="desc_foot_down">Bajar pies</string>
+    <string name="desc_both_up">Subir cabeza y pies</string>
+    <string name="desc_both_down">Bajar cabeza y pies</string>
+    <string name="key_zero_g">ZG</string>
+    <string name="desc_zero_g">Gravedad cero</string>
+    <string name="key_flat">PLANA</string>
+    <string name="desc_flat">Plana</string>
+    <string name="key_anti_snore">zzz</string>
+    <string name="desc_anti_snore">Antirronquido</string>
+    <string name="key_lounge">Descanso</string>
+    <string name="key_tv">TV/PC</string>
+    <string name="led_10">10 MIN</string>
+    <string name="led_20">20 MIN</string>
+    <string name="led_30">30 MIN</string>
+    <string name="massage_head">CABEZA</string>
+    <string name="massage_timer">TIEMPO</string>
+    <string name="massage_foot">PIES</string>
+    <string name="massage_onoff">ON/OFF</string>
+    <string name="massage_mode">MODO</string>
+    <string name="desc_massage_head_up">Masaje de cabeza más fuerte</string>
+    <string name="desc_massage_head_down">Masaje de cabeza más suave</string>
+    <string name="desc_massage_foot_up">Masaje de pies más fuerte</string>
+    <string name="desc_massage_foot_down">Masaje de pies más suave</string>
+    <string name="desc_massage_timer">Tiempo de masaje: 10, 20 o 30 minutos</string>
+    <string name="desc_massage_toggle">Encender o apagar el masaje</string>
+    <string name="desc_massage_mode_prev">Modo de masaje anterior</string>
+    <string name="desc_massage_mode_next">Modo de masaje siguiente</string>
+    <string name="massage_state_on">encendido</string>
+    <string name="massage_state_off">apagado</string>
+    <string name="massage_state_unknown">¿?</string>
+    <string name="massage_source_app">Estado según la app (la cama aún no lo confirma)</string>
+    <string name="massage_source_bed">Estado leído de la cama</string>
+    <string name="confirm_forget">¿Olvidar esta cama y buscar otra?</string>
+    <string name="action_forget_yes">Sí, olvidar</string>
+    <string name="action_forget_no">No</string>
 
     <string name="btn_stop">PARAR</string>
 </resources>

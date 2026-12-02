@@ -32,3 +32,9 @@ write WITHOUT response. The app also enables notify on 0x13 (`0100`) and sends `
 
 Lumbar: the user's bed has no lumbar motor (not captured).
 Protocol matches ha-adjustable-bed "SmartBed / CB24" (docs/beds/smartbed.md); headtilt and massage frames confirmed here.
+
+## Not captured from this box yet (used by the app, see spec 002)
+| What | Frame | Source / status |
+|---|---|---|
+| ALL MASSAGE OFF (absolute, not a toggle) | 05020200000000 | ha-adjustable-bed CB24 "all massage off" (key 0x02000000), confirmed by Lucid L600 / Amada owners. Unverified on CB2442: PARAR sends it. |
+| STATUS QUERY | 00b0 | Official app sends it after massage keys; replies on 6e400003. Reply format unknown: app logs them (logcat tag `BedNotify`). |

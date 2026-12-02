@@ -16,3 +16,14 @@
 - After round 2, these commits were NOT seen by the reviewer: Android SDK/build fixes, lint warnings as errors,
   UI fixes (text colour via Surface, disabled alpha, 2-column presets), BedActions interface, Robolectric UI tests.
   They are covered by checks/standard (49 tests, lint clean). History was rewritten to move the CI workflow to ci/.
+
+## 2026-12-01 iter/002-remote-layout round 1
+- BedViewModel.stopAll marks massage as off even when the ALL_MASSAGE_OFF send failed (SendFailed). Combined with the knownOff shortcut, a later PARAR would also skip the off frame.
+- BedViewModel.press calls massage.onSent even when link/controller send fails, so the app's massage record can drift from what was actually sent.
+- BleLink.closeGatt does not remove the readyFallback callback. A fallback left over from an earlier connection attempt could mark a later connection ready before its notification subscription is confirmed (A-13).
+
+## 2026-12-01 iter/002-remote-layout round 2
+- Prior blocker (BedViewModel.stopAll skipping ALL_MASSAGE_OFF) is fixed. PararPolicy now always sends it unless a VERIFIED decoder reports off. StatusDecoder.VERIFIED is false, so PARAR always sends it for now.
+- PararPolicy.sendMassageOff still takes a `model` parameter it never uses. It is harmless, but someone could later read it as a signal to use.
+- checks/review: NOREVIEW now leaves out /src/test/ paths, so Kotlin tests no longer reach the reviewer. That is a process change, not a code defect.
+- BleLink.closeGatt now removes readyFallback, which fixes the round-1 note about a stale fallback marking a later connection ready.

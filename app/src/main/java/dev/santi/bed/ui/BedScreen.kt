@@ -19,10 +19,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -33,16 +32,20 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import bed.core.BedCommand
 import dev.santi.bed.BedActions
 import dev.santi.bed.BedViewModel
 import dev.santi.bed.R
@@ -76,29 +79,26 @@ private fun Content(ui: UiState, vm: BedActions) {
         Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        StatusChip(ui.link, onChangeBed = vm::changeBed)
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        TopBar(ui.link, onChangeBed = vm::changeBed)
+        if (ui.link == LinkState.CHOOSING) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) { LinkHelp(ui, vm) }
+        } else {
             LinkHelp(ui, vm)
             ui.message?.let { Notice(stringResource(it), onDismiss = vm::dismissMessage) }
-            MoveSection(ui, connected, vm)
-            PresetSection(connected, vm)
-            MassageSection(connected, vm)
-            Spacer(Modifier.size(8.dp))
+            PositionsPanel(ui, connected, vm)
+            MassagePanel(ui, connected, vm)
         }
-        StopButton(stringResource(R.string.btn_stop), onStop = vm::stop, Modifier.fillMaxWidth().padding(12.dp))
+        StopButton(stringResource(R.string.btn_stop), onStop = vm::stopAll, Modifier.fillMaxWidth().testTag("key_STOP_ALL"))
     }
 }
 
 @Composable
-private fun StatusChip(link: LinkState, onChangeBed: () -> Unit) {
+private fun TopBar(link: LinkState, onChangeBed: () -> Unit) {
+    var confirming by remember { mutableStateOf(false) }
     val (label, color) = when (link) {
         LinkState.CONNECTED -> R.string.status_connected to Color(0xFF43A047)
         LinkState.CONNECTING -> R.string.status_connecting to Color(0xFFFFB300)
@@ -110,22 +110,41 @@ private fun StatusChip(link: LinkState, onChangeBed: () -> Unit) {
         LinkState.REFUSED -> R.string.status_refused to Color(0xFFE53935)
         LinkState.PAUSED -> R.string.status_paused to Color.Gray
     }
-    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier
                 .clip(RoundedCornerShape(50))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Spacer(Modifier.size(12.dp).clip(CircleShape).background(color))
             Spacer(Modifier.size(8.dp))
-            Text(stringResource(label), fontWeight = FontWeight.SemiBold)
+            Text(stringResource(label), fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("status_chip"))
         }
         Spacer(Modifier.weight(1f))
         if (link != LinkState.CHOOSING && link != LinkState.NEEDS_PERMISSION) {
-            TextButton(onClick = onChangeBed) { Text(stringResource(R.string.action_change_bed)) }
+            TextButton(onClick = { confirming = true }, Modifier.testTag("change_bed")) {
+                Text(stringResource(R.string.action_change_bed))
+            }
         }
+    }
+    // Forgetting the bed is rare and was easy to hit by accident: ask first.
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            text = { Text(stringResource(R.string.confirm_forget)) },
+            confirmButton = {
+                TextButton(onClick = { confirming = false; onChangeBed() }, Modifier.testTag("change_bed_confirm")) {
+                    Text(stringResource(R.string.action_forget_yes))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirming = false }, Modifier.testTag("change_bed_cancel")) {
+                    Text(stringResource(R.string.action_forget_no))
+                }
+            },
+        )
     }
 }
 
@@ -180,7 +199,7 @@ private fun LinkHelp(ui: UiState, vm: BedActions) {
 
 @Composable
 private fun HelpText(res: Int) {
-    Text(stringResource(res), style = MaterialTheme.typography.bodyLarge)
+    Text(stringResource(res), fontSize = 14.sp, lineHeight = 18.sp, maxLines = 3)
 }
 
 @Composable
@@ -192,86 +211,7 @@ private fun Notice(text: String, onDismiss: () -> Unit) {
             .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.errorContainer)
             .clickable(onClick = onDismiss)
-            .padding(14.dp),
+            .padding(10.dp),
         color = MaterialTheme.colorScheme.onErrorContainer,
     )
-}
-
-@Composable
-private fun SectionTitle(res: Int) {
-    Text(stringResource(res), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
-}
-
-private val MOVE_ROWS = listOf(
-    Triple(R.string.row_head, BedCommand.HEAD_UP, BedCommand.HEAD_DOWN),
-    Triple(R.string.row_foot, BedCommand.FOOT_UP, BedCommand.FOOT_DOWN),
-    Triple(R.string.row_both, BedCommand.BOTH_UP, BedCommand.BOTH_DOWN),
-    Triple(R.string.row_tilt, BedCommand.TILT_UP, BedCommand.TILT_DOWN),
-)
-
-@Composable
-private fun MoveSection(ui: UiState, enabled: Boolean, vm: BedActions) {
-    SectionTitle(R.string.section_move)
-    Text(stringResource(R.string.hint_hold), style = MaterialTheme.typography.bodySmall)
-    MOVE_ROWS.forEach { (label, up, down) ->
-        Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(up to R.string.btn_up, down to R.string.btn_down).forEach { (cmd, text) ->
-                HoldButton(
-                    text = stringResource(text),
-                    enabled = enabled,
-                    active = ui.active == cmd,
-                    onPress = { vm.press(cmd) },
-                    onRelease = { vm.release(cmd) },
-                    onCancel = vm::stop,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-private val PRESETS = listOf(
-    R.string.preset_flat to BedCommand.FLAT,
-    R.string.preset_zero_g to BedCommand.ZERO_G,
-    R.string.preset_lounge to BedCommand.LOUNGE,
-    R.string.preset_tv to BedCommand.TV_PC,
-    R.string.preset_anti_snore to BedCommand.ANTI_SNORE,
-    R.string.preset_memory to BedCommand.MEMORY,
-    R.string.btn_light to BedCommand.LIGHT,
-)
-
-private val MASSAGE = listOf(
-    R.string.massage_toggle to BedCommand.MASSAGE_TOGGLE,
-    R.string.massage_timer to BedCommand.MASSAGE_TIMER,
-    R.string.massage_head_up to BedCommand.MASSAGE_HEAD_UP,
-    R.string.massage_head_down to BedCommand.MASSAGE_HEAD_DOWN,
-    R.string.massage_foot_up to BedCommand.MASSAGE_FOOT_UP,
-    R.string.massage_foot_down to BedCommand.MASSAGE_FOOT_DOWN,
-    R.string.massage_mode_prev to BedCommand.MASSAGE_MODE_PREV,
-    R.string.massage_mode_next to BedCommand.MASSAGE_MODE_NEXT,
-)
-
-@Composable
-private fun PresetSection(enabled: Boolean, vm: BedActions) {
-    SectionTitle(R.string.section_presets)
-    TapGrid(PRESETS, columns = 2, enabled, vm)
-}
-
-@Composable
-private fun MassageSection(enabled: Boolean, vm: BedActions) {
-    SectionTitle(R.string.section_massage)
-    TapGrid(MASSAGE, columns = 2, enabled, vm)
-}
-
-@Composable
-private fun TapGrid(items: List<Pair<Int, BedCommand>>, columns: Int, enabled: Boolean, vm: BedActions) {
-    items.chunked(columns).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { (text, cmd) ->
-                TapButton(stringResource(text), enabled, onTap = { vm.press(cmd) }, Modifier.weight(1f))
-            }
-            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-        }
-    }
 }

@@ -48,6 +48,22 @@ class BedController(
     /** The action in progress (motor held or one-shot waiting for its STOP), else null. */
     val active: BedCommand? get() = current
 
+    /** Something is in progress: a motor held, a one-shot or a release STOP pending. */
+    val busy: Boolean get() = current != null || stopOwed
+
+    /**
+     * PARAR: STOP now; with [massageOff], also the absolute all-massage-off frame right after and
+     * STOP 105 ms later (like a one-shot). Never sends the massage toggle.
+     */
+    fun stopAll(massageOff: Boolean) {
+        if (!massageOff) return cancel()
+        reset()
+        if (!send(BedCommand.STOP)) return
+        if (!sendFrame(Frames.bytes(Frames.ALL_MASSAGE_OFF), isStop = false)) return
+        stopOwed = true
+        later(timing.oneshotStopMs) { stopNow() }
+    }
+
     fun press(cmd: BedCommand) {
         if (cmd.kind == Kind.STOP) return cancel()
         if (current != null || stopOwed) {
@@ -103,14 +119,16 @@ class BedController(
         if (send(BedCommand.STOP)) listener(ControllerEvent.Stopped)
     }
 
+    private fun send(cmd: BedCommand): Boolean = sendFrame(cmd.frame, isStop = cmd == BedCommand.STOP)
+
     /** Sends one frame. On failure: drop everything, one STOP attempt (unless that was the STOP), report. */
-    private fun send(cmd: BedCommand): Boolean {
+    private fun sendFrame(frame: ByteArray, isStop: Boolean): Boolean {
         try {
-            sink.send(cmd.frame)
+            sink.send(frame)
             return true
         } catch (e: Exception) {
             reset()
-            if (cmd != BedCommand.STOP) runCatching { sink.send(BedCommand.STOP.frame) }
+            if (!isStop) runCatching { sink.send(BedCommand.STOP.frame) }
             listener(ControllerEvent.SendFailed(e))
             return false
         }
