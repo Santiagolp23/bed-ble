@@ -94,13 +94,12 @@ class MassagePredictTest {
     }
 
     @Test
-    fun `AC-21 MODE_NEXT cycles 1 2 3 1 and MODE_PREV the reverse`() {
-        val next = mapOf(1 to 2, 2 to 3, 3 to 1)
-        val prev = mapOf(1 to 3, 2 to 1, 3 to 2)
-        for (m in 1..3) {
+    fun `AC-27 MODE_NEXT adds one without a maximum and MODE_PREV never goes below 1`() {
+        // Supersedes AC-21's 1-2-3-1 cycle: the real bed went from mode 3 to 4 (device run of v0.1.29).
+        for (m in 1..6) {
             val s = on(500, 10, mode = m)
-            assertEquals(s.copy(mode = next.getValue(m)), MassagePredict.after(s, MASSAGE_MODE_NEXT), "next from $m")
-            assertEquals(s.copy(mode = prev.getValue(m)), MassagePredict.after(s, MASSAGE_MODE_PREV), "prev from $m")
+            assertEquals(s.copy(mode = m + 1), MassagePredict.after(s, MASSAGE_MODE_NEXT), "next from $m")
+            assertEquals(s.copy(mode = maxOf(1, m - 1)), MassagePredict.after(s, MASSAGE_MODE_PREV), "prev from $m")
         }
     }
 
