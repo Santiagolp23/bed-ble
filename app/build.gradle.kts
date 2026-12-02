@@ -20,6 +20,8 @@ android {
         targetSdk = 36
         versionCode = commitCount
         versionName = "0.1.$commitCount"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testBuildType = "debug"
     }
 
     // One debug keystore kept in the repo so every build is signed the same way and
@@ -34,6 +36,17 @@ android {
     }
     buildTypes {
         debug { signingConfig = signingConfigs.getByName("debug") }
+    }
+    // real = the bed over Bluetooth; sim = a simulated bed inside the app, for testing on the phone without
+    // moving the real bed. Different package id, so both install side by side.
+    flavorDimensions += "bed"
+    productFlavors {
+        create("real") { dimension = "bed" }
+        create("sim") {
+            dimension = "bed"
+            applicationIdSuffix = ".sim"
+            versionNameSuffix = "-sim"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -68,6 +81,14 @@ dependencies {
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    // On-device suite (src/androidTestSim): runs on the A06 against the simulated bed only.
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.uiautomator)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(kotlin("test-junit"))
 }
 
 // Robolectric downloads its android-all jar inside the test JVM: hand it the sandbox proxy, if any.

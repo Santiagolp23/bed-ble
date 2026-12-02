@@ -1,0 +1,35 @@
+INSTRUMENTATION_STATUS: class=dev.santi.bed.sim.HoldTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+dev.santi.bed.sim.HoldTest:
+INSTRUMENTATION_STATUS: test=hold[B1 AC-34 hold HEAD_UP 35s]
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=dev.santi.bed.sim.HoldTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: STOP at +14980 ms, before the hold ended
+	at dev.santi.bed.sim.HoldTest.hold(HoldTest.kt:60)
+	at java.lang.reflect.Method.invoke(Native Method)
+
+INSTRUMENTATION_STATUS: stream=
+Error in hold[B1 AC-34 hold HEAD_UP 35s](dev.santi.bed.sim.HoldTest):
+java.lang.AssertionError: STOP at +14980 ms, before the hold ended
+	at dev.santi.bed.sim.HoldTest.hold(HoldTest.kt:60)
+
+INSTRUMENTATION_STATUS: test=hold[B1 AC-34 hold HEAD_UP 35s]
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 36.2
+There was 1 failure:
+1) hold[B1 AC-34 hold HEAD_UP 35s](dev.santi.bed.sim.HoldTest)
+java.lang.AssertionError: STOP at +14980 ms, before the hold ended
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

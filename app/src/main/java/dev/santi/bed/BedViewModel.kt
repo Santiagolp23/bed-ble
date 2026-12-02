@@ -22,7 +22,9 @@ import bed.core.PararPolicy
 import bed.core.StatusDecoder
 import bed.core.StatusPoller
 import bed.core.MassageStatus
-import dev.santi.bed.ble.BleLink
+import dev.santi.bed.ble.BedLink
+import dev.santi.bed.ble.LinkCallbacks
+import dev.santi.bed.ble.Links
 import dev.santi.bed.ble.FoundBed
 import dev.santi.bed.ble.HandlerScheduler
 import dev.santi.bed.ble.LinkState
@@ -42,6 +44,8 @@ data class MassageView(
     val status: MassageStatus = MassageStatus.UNKNOWN,
     val fromBed: Boolean = false,
     val stale: Boolean = false,
+    /** A mode/intensity key waiting for the bed's answer: that field shows "…" (no guessed value, spec 006). */
+    val pending: BedCommand? = null,
 )
 
 data class UiState(
@@ -80,14 +84,16 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
     val ui: StateFlow<UiState> = _ui
 
     private val scheduler = HandlerScheduler(handler)
-    private val link = BleLink(
-        ctx = app,
-        handler = handler,
-        prefs = BedPrefs(app),
-        onState = ::onLinkState,
-        onFound = { list -> _ui.update { it.copy(found = list) } },
-        onLinkLost = { controller.linkLost() },
-        onNotify = ::onNotify,
+    private val link: BedLink = Links.create(
+        app,
+        handler,
+        BedPrefs(app),
+        LinkCallbacks(
+            onState = ::onLinkState,
+            onFound = { list -> _ui.update { it.copy(found = list) } },
+            onLinkLost = { controller.linkLost() },
+            onNotify = ::onNotify,
+        ),
     )
     private val tx = TrackingSink(link)
     private val controller: BedController = BedController(tx, scheduler, listener = ::onEvent)
@@ -155,6 +161,7 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
             status = status,
             fromBed = source == MassageState.Source.BED || source == MassageState.Source.PREDICTED,
             stale = source == MassageState.Source.STALE,
+            pending = shown.pending,
         )
         _ui.update { it.copy(massage = view) }
     }

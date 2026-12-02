@@ -51,6 +51,7 @@ import dev.santi.bed.BedViewModel
 import dev.santi.bed.R
 import dev.santi.bed.UiState
 import dev.santi.bed.ble.LinkState
+import dev.santi.bed.ble.Links
 
 /** Dark theme on purpose: it's used in a bedroom, often at night. */
 @Composable
@@ -128,7 +129,10 @@ private fun TopBar(link: LinkState, onChangeBed: () -> Unit) {
             Text(stringResource(label), fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("status_chip"))
         }
         Spacer(Modifier.weight(1f))
-        if (link != LinkState.CHOOSING && link != LinkState.NEEDS_PERMISSION) {
+        if (Links.SIMULATED) {
+            // The simulated app has no bed to change; say loudly what it is instead.
+            Text(stringResource(R.string.sim_label), color = Color(0xFFFF5252), fontWeight = FontWeight.Bold, modifier = Modifier.testTag("sim_label"))
+        } else if (link != LinkState.CHOOSING && link != LinkState.NEEDS_PERMISSION) {
             TextButton(onClick = { confirming = true }, Modifier.testTag("change_bed")) {
                 Text(stringResource(R.string.action_change_bed))
             }

@@ -54,7 +54,7 @@
     <string name="desc_flat">Plana</string>
     <string name="key_anti_snore">Antirronquido</string>
     <string name="desc_anti_snore">Antirronquido</string>
-    <string name="key_lounge">Descanso</string>
+    <string name="key_lounge">Lounge</string>
     <string name="key_tv">TV/PC</string>
     <string name="led_10">10 min</string>
     <string name="led_20">20 min</string>
@@ -81,6 +81,9 @@
     <string name="massage_mode_level">Modo %1$d</string>
     <string name="massage_no_reply">Sin respuesta de la cama</string>
     <string name="desc_stop">Parar todo</string>
+    <string name="sim_label">SIMULADO</string>
+    <string name="massage_pending">…</string>
+    <string name="massage_mode_pending">Modo …</string>
     <string name="confirm_forget">¿Olvidar esta cama y buscar otra?</string>
     <string name="action_forget_yes">Sí, olvidar</string>
     <string name="action_forget_no">No</string>

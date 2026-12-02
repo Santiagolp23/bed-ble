@@ -12,28 +12,27 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
   `ui/` (Compose; `HoldButton` sends STOP on lift or any cancel).
 - UI text: only `app/src/main/res/values/strings.xml`, mirrored in `COPY.md` (owner owns it); `checks/copy-gen`
   rewrites COPY.md's table after a strings change.
-- Massage: `StatusDecoder` (17-byte reply, format in `docs/captures/status-format.md`), `MassageState` (what the
-  screen shows: instant prediction after a key, then the bed's reply; STALE after 5 s), `StatusPoller` (`00b0` every
-  2 s and 150 ms after a massage key, never while busy). Logs: `BedNotify` (tx/rx + decoded), `BedUi` (tap, shown
-  state). PARAR = `stopAll` (always sends ALL_MASSAGE_OFF).
+- Massage: `StatusDecoder` (17-byte reply, `docs/captures/status-format.md`), `MassageState` (shown state: on/off and
+  timer predicted, mode/levels pending "…" until the bed answers; STALE after 5 s), `StatusPoller` (`00b0` every 2 s,
+  150 ms after a massage key, never while busy). Logs: `BedNotify`, `BedUi`, `BedSim`. PARAR = `stopAll`.
+- Flavors: `real` (BleLink) / `sim` (`app/src/sim`: SimLink + core `FakeBed`), chosen by `Links` per flavor.
 - `site/` download page; `checks/publish` copies the APK there and to `/mnt/shared/bed/` and (re)starts
   `preview-bed` on port 8740 → `http://pc:8740/`.
 - Signing: `keystore/debug.keystore` (public debug key, password `android`), committed on purpose so updates
   install over old versions. versionCode = git commit count.
 
-## Run / check
-- `checks/fast` (<10 s, offline): spec coverage, file length, core tests via kotlinc + `checks/lib/JUnitLite.kt`,
-  COPY.md sync, no hard-coded UI text.
-- `checks/standard`: fast + `./gradlew assembleDebug lintDebug :core:test testDebugUnitTest` + APK permission
-  allowlist. Needs Google Maven / Maven Central / Gradle plugin portal reachable (see below).
-- Then `checks/publish` for the APK + download page.
-- **Device tier (hub, before ANY version reaches the owner):** `device/a06-test.sh` on the Windows hub (Git Bash,
-  adb) against the real A06 + bed: massage keys + PARAR only (never motors/presets), checks screen == bed reply,
-  p50 tap->screen <= 400 ms, proof in `D:\shared\bed\device-proof\<version>\`. Refuses if the phone is locked.
-  `checks/publish` copies it to `/mnt/shared/bed/a06-test.sh`. Here, `device/test/smoke.sh` runs it against
-  `device/test/fake-adb` (part of `checks/standard`); key descriptions are kept in sync by `checks/lib/device-desc.sh`.
-- Toolchain lives in `~/.local/opt` (`checks/lib/ensure-jvm.sh`, `ensure-android.sh`). Gradle needs the
-  proxy as JVM flags; `checks/lib/gradle.sh` passes them.
+## Run / check (tiers)
+- **fast** `checks/fast` (<20 s, offline): spec coverage, file length, core tests (kotlinc + JUnitLite), copy sync.
+- **standard** `checks/standard` (~2 min, JVM): fast + real & sim APKs, the sim on-device suite (built, not run),
+  lint, Robolectric UI tests for both flavors, permission allowlist, device scripts vs fake adbs.
+- **device-sim** (hub, A06, REQUIRED before any owner hand-off): `device/a06-sim-test.sh` installs `bed-sim.apk`
+  ("Cama SIMULADO", `dev.santi.bed.sim`, a `FakeBed` inside, never the real bed) + `bed-sim-test.apk` and runs
+  `app/src/androidTestSim` on the phone (holds 1/5/15/35 s per motor, keys, PARAR, massage, fit), with video.
+  Explore: `device/a06-hold.sh HEAD_UP 15` prints the frame timeline the simulated bed received.
+- **real-bed smoke** (optional, owner-approved): `device/a06-test.sh`, massage keys + light only, short.
+- `checks/publish` copies `bed-debug.apk`, `bed-sim.apk`, `bed-sim-test.apk` and the scripts to `/mnt/shared/bed/`.
+- Device fixtures must be REAL captures (`device/test/fixtures/`); hand-written formats hid a bug (spec 005).
+- Toolchain in `~/.local/opt` (`checks/lib/ensure-*.sh`); JVM tools need the proxy as flags (`checks/lib/gradle.sh`).
 
 ## Gotchas
 - Sandbox egress (`/etc/egress/allow.txt`) must allow dl.google.com, maven.google.com, repo.maven.apache.org,

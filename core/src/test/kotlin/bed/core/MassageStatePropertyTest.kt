@@ -103,10 +103,11 @@ class MassageStatePropertyTest {
         }
     }
 
-    private fun checkChanges(run: Run, before: Pair<MassageStatus, Source>, callsBefore: Int) {
+    // AC-32 (spec 006): the pending marker ("…") is shown too, so a pending change is a change of what is shown.
+    private fun checkChanges(run: Run, before: Pair<MassageStatus, Source>, callsBefore: Int, pendingBefore: BedCommand?) {
         val after = run.sut.status to run.sut.source
         val fired = run.changes.drop(callsBefore)
-        if (after == before) {
+        if (after == before && run.sut.pending == pendingBefore) {
             assertEquals(emptyList(), fired, "onChange fired with nothing new shown")
         } else {
             assertEquals(listOf(after), fired, "onChange must fire once with what is now shown")
@@ -121,9 +122,10 @@ class MassageStatePropertyTest {
                 repeat(1 + run.rnd.nextInt(120)) {
                     val before = run.sut.status to run.sut.source
                     val calls = run.changes.size
+                    val pendingBefore = run.sut.pending
                     step(run)
                     checkShown(run)
-                    checkChanges(run, before, calls)
+                    checkChanges(run, before, calls, pendingBefore)
                 }
             } catch (e: Throwable) {
                 fail("seed $seed: ${e.message}\nops: ${run.log.joinToString("; ")}", e)

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Device tier: drives the real bed's MASSAGE keys on the Samsung A06 and checks that what the app shows
-# equals what the bed reports. Run by the hub (Windows, Git Bash) before any version reaches the owner.
+# REAL-BED SMOKE (optional, owner-approved, short): drives the real bed's massage keys and the light from the
+# A06 and checks that what the app shows equals what the bed reports. Exploring and the full automatic suite
+# run against the SIMULATED bed instead (device/a06-sim-test.sh); use this only as a final check.
 #
 #   device/a06-test.sh [path/to/bed-debug.apk]        default /d/exchange/bed/bed-debug.apk
 #
@@ -26,6 +27,7 @@ DESC_HEAD_UP="Masaje de cabeza más fuerte"
 DESC_FOOT_UP="Masaje de pies más fuerte"
 DESC_MODE_NEXT="Modo de masaje siguiente"
 DESC_STOP="Parar todo"
+DESC_LIGHT="Luz"
 TEXT_CONNECTED="Conectada"
 
 adb() { "$ADB" "$@"; }
@@ -184,6 +186,13 @@ step foot-up   "$DESC_FOOT_UP"   '[[ $on == 1 && $foot -ge 1 ]]'
 step mode-next "$DESC_MODE_NEXT" '[[ $on == 1 && $mode != '"$LAST_MODE"' ]]'
 step parar-1   "$DESC_STOP"      '[[ $on == 0 ]]'
 step parar-2   "$DESC_STOP"      '[[ $on == 0 ]]'
+
+# ---------------------------------------------------------------- light: toggled twice (back as it was)
+# The status reply has no light state, so this is reported, not asserted: look at the bed light.
+echo "== light x2"
+mark=$(wc -l < "$LOG")
+for _ in 1 2; do dump_ui; xy=$(center_of "$DESC_LIGHT"); [[ -n $xy ]] && sh_ input tap $xy; sleep 1.5; done
+echo "  info: LIGHT frames sent: $(lines_after "$mark" | grep -c 'BedNotify: tx=LIGHT') (expected 2; the light should be as it was)"
 
 # ---------------------------------------------------------------- end: massage must be off
 sleep 2

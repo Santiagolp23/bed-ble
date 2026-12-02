@@ -8,11 +8,17 @@ import re, sys, pathlib, xml.etree.ElementTree as ET
 xml = {e.get("name"): "".join(e.itertext()).replace("\\'", "'").replace('\\"', '"')
        for e in ET.parse("app/src/main/res/values/strings.xml").getroot() if e.tag == "string"}
 values = set(xml.values())
-script = pathlib.Path("device/a06-test.sh").read_text()
 err = []
+script = pathlib.Path("device/a06-test.sh").read_text()
 for name, val in re.findall(r'^(DESC_[A-Z_]+|TEXT_[A-Z_]+)="([^"]+)"', script, re.M):
     if val not in values:
         err.append(f"device/a06-test.sh {name}='{val}' is not a string in strings.xml")
+hold = pathlib.Path("device/a06-hold.sh").read_text()
+for name, val in re.findall(r'\[([A-Z_]+)\]="([^"]+)"', hold):
+    if val not in values:
+        err.append(f"device/a06-hold.sh [{name}]='{val}' is not a string in strings.xml")
+if 'text="SIMULADO"' in hold and xml.get("sim_label") != "SIMULADO":
+    err.append("sim_label must be 'SIMULADO' (device/a06-hold.sh checks the screen for it)")
 # Words the script greps on screen.
 for key, want in [("massage_state_on", "encendido"), ("massage_state_off", "apagado")]:
     if xml.get(key) != want:

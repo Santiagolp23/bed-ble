@@ -47,6 +47,8 @@ class ChangeBedTest {
 
     @Test
     fun `AC-17 Cambiar cama asks for confirmation before forgetting`() {
+        // The simulated app (flavor sim) has no bed to change: it shows SIMULADO there instead (spec 006).
+        org.junit.Assume.assumeFalse(dev.santi.bed.ble.Links.SIMULATED)
         rule.setContent { BedTheme { BedScreen(UiState(link = LinkState.CONNECTED), actions) } }
         tapChangeBed()
         assertEquals(emptyList(), actions.calls, "forgot the bed without asking")
