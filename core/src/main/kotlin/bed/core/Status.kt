@@ -1,7 +1,16 @@
 package bed.core
 
 /** Massage state; null = not known. Intensities 0..3, timer 0/10/20/30 minutes. */
-data class MassageStatus(val on: Boolean?, val timerMin: Int?, val head: Int?, val foot: Int?) {
+data class MassageStatus(
+    val on: Boolean?,
+    val timerMin: Int?,
+    val head: Int?,
+    val foot: Int?,
+    val remainingSec: Int? = null,
+    val mode: Int? = null,
+) {
+    fun summary(): String = TODO()
+
     companion object {
         val UNKNOWN = MassageStatus(null, null, null, null)
     }
@@ -13,6 +22,9 @@ data class MassageStatus(val on: Boolean?, val timerMin: Int?, val head: Int?, v
  */
 object StatusDecoder {
     const val VERIFIED = false
+
+    fun timerBucket(sec: Int): Int = TODO()
+    fun minutesLeft(sec: Int): Int = TODO()
 
     fun decode(bytes: ByteArray): MassageStatus {
         if (!VERIFIED) return MassageStatus.UNKNOWN
