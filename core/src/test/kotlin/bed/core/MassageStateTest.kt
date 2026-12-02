@@ -1,6 +1,5 @@
 package bed.core
 
-import bed.core.BedCommand.MASSAGE_MODE_NEXT
 import bed.core.BedCommand.MASSAGE_TIMER
 import bed.core.BedCommand.MASSAGE_TOGGLE
 import bed.core.MassageState.Source
@@ -83,8 +82,8 @@ class MassageStateTest {
     @Test
     fun `AC-22 the bed's reply wins even when it disagrees with the prediction`() {
         replyAt(0, on10)
-        at(100) { state.onKey(MASSAGE_MODE_NEXT) }
-        replyAt(250, on10Later) // mode did not change on the bed
+        at(100) { state.onKey(MASSAGE_TOGGLE) } // predicts off
+        replyAt(250, on10Later) // the bed is still on
         assertShows(on10Later, Source.BED)
     }
 

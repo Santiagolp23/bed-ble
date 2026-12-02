@@ -13,7 +13,8 @@ import kotlin.test.assertEquals
 
 /**
  * AC-21: the state predicted right after a massage key, shown until the bed confirms.
- * The size of an intensity step (✏️ in the spec) is deliberately not asserted.
+ * AC-32 (spec 006) supersedes the level and mode cases: those keys predict no change in level or mode
+ * (the screen marks them pending until the bed replies); only on/off and the timer cycle are predicted.
  */
 class MassagePredictTest {
     /** A decoded-style status: everything known. */
@@ -23,6 +24,11 @@ class MassagePredictTest {
     private fun off(mode: Int = 2) = MassageStatus(on = false, timerMin = 0, head = 0, foot = 0, remainingSec = 0, mode = mode)
 
     private val massageKeys = BedCommand.entries.filter { it.name.startsWith("MASSAGE_") }
+    private val levelKeys = listOf(MASSAGE_HEAD_UP, MASSAGE_HEAD_DOWN, MASSAGE_FOOT_UP, MASSAGE_FOOT_DOWN)
+    private val modeKeys = listOf(MASSAGE_MODE_NEXT, MASSAGE_MODE_PREV)
+
+    /** Every "on" status with modes 1..6 and levels 0..3. */
+    private val onGrid = (1..6).flatMap { m -> (0..3).flatMap { h -> (0..3).map { f -> on(500, 10, mode = m, head = h, foot = f) } } }
 
     private fun assertStartsAt10Min(s: MassageStatus, what: String) {
         assertEquals(true, s.on, "$what: on")
@@ -67,39 +73,50 @@ class MassagePredictTest {
     }
 
     @Test
-    fun `AC-21 head or foot minus never goes below 0`() {
-        val start = on(500, 10, head = 0, foot = 0)
-        assertEquals(start, MassagePredict.after(start, MASSAGE_HEAD_DOWN))
-        assertEquals(start, MassagePredict.after(start, MASSAGE_FOOT_DOWN))
-        for (h in 0..3) for (f in 0..3) {
-            val s = on(500, 10, head = h, foot = f)
-            for (key in listOf(MASSAGE_HEAD_DOWN, MASSAGE_FOOT_DOWN)) {
+    fun `AC-21 head or foot minus while on changes nothing (superseded by AC-32)`() {
+        for (s in onGrid) {
+            for (key in listOf(MASSAGE_HEAD_DOWN, MASSAGE_FOOT_DOWN)) assertEquals(s, MassagePredict.after(s, key), "$key from $s")
+        }
+    }
+
+    @Test
+    fun `AC-21 a level key while on leaves every field alone (superseded by AC-32)`() {
+        val s = on(500, 10, mode = 3, head = 1, foot = 2)
+        for (key in levelKeys) assertEquals(s, MassagePredict.after(s, key), "$key")
+    }
+
+    @Test
+    fun `AC-27 MODE_NEXT and MODE_PREV leave the mode to the bed (superseded by AC-32)`() {
+        for (s in onGrid + (1..6).map { off(it) }) {
+            for (key in modeKeys) assertEquals(s, MassagePredict.after(s, key), "$key from $s")
+        }
+    }
+
+    @Test
+    fun `AC-32 level and mode keys never change head, foot or mode`() {
+        for (s in onGrid + (1..6).map { off(it) }) {
+            for (key in levelKeys + modeKeys) {
                 val p = MassagePredict.after(s, key)
-                assertEquals(true, (p.head ?: -1) >= 0 && (p.foot ?: -1) >= 0, "$key from $s gave $p")
+                assertEquals(Triple(s.head, s.foot, s.mode), Triple(p.head, p.foot, p.mode), "$key from $s gave $p")
             }
         }
     }
 
     @Test
-    fun `AC-21 a head key leaves foot, mode and time alone, and a foot key leaves head alone`() {
-        val s = on(500, 10, mode = 3, head = 1, foot = 2)
-        for (key in listOf(MASSAGE_HEAD_UP, MASSAGE_HEAD_DOWN)) {
-            val p = MassagePredict.after(s, key)
-            assertEquals(s.copy(head = p.head), p, "$key")
-        }
-        for (key in listOf(MASSAGE_FOOT_UP, MASSAGE_FOOT_DOWN)) {
-            val p = MassagePredict.after(s, key)
-            assertEquals(s.copy(foot = p.foot), p, "$key")
+    fun `AC-32 head or foot plus from off predicts on at 10 min with levels and mode unchanged`() {
+        for (mode in 1..4) {
+            val s = off(mode)
+            for (key in listOf(MASSAGE_HEAD_UP, MASSAGE_FOOT_UP)) {
+                val p = MassagePredict.after(s, key)
+                assertEquals(s.copy(on = true, remainingSec = 599, timerMin = 10), p, "$key from $s")
+            }
         }
     }
 
     @Test
-    fun `AC-27 MODE_NEXT adds one without a maximum and MODE_PREV never goes below 1`() {
-        // Supersedes AC-21's 1-2-3-1 cycle: the real bed went from mode 3 to 4 (device run of v0.1.29).
-        for (m in 1..6) {
-            val s = on(500, 10, mode = m)
-            assertEquals(s.copy(mode = m + 1), MassagePredict.after(s, MASSAGE_MODE_NEXT), "next from $m")
-            assertEquals(s.copy(mode = maxOf(1, m - 1)), MassagePredict.after(s, MASSAGE_MODE_PREV), "prev from $m")
+    fun `AC-32 head or foot minus from off predicts nothing`() {
+        for (mode in 1..4) {
+            for (key in listOf(MASSAGE_HEAD_DOWN, MASSAGE_FOOT_DOWN)) assertEquals(off(mode), MassagePredict.after(off(mode), key), "$key")
         }
     }
 
