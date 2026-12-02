@@ -1,0 +1,196 @@
+--------- beginning of main
+         1796174934.085 19970 20005 I BedUi   : state on=? min=? timer=? mode=? head=? foot=? src=NONE
+         1796174936.093 19970 20005 I BedNotify: tx=STATUS_QUERY
+         1796174936.133 19970 20005 I BedNotify: rx=a50b0e0000000300000000000c00000000 after=none decoded=on=0 left=0 timer=0 mode=3 head=0 foot=0
+         1796174936.134 19970 20005 I BedUi   : state on=0 min=0 timer=0 mode=3 head=0 foot=0 src=BED
+         1796174938.131 19970 20005 I BedNotify: rx=a50b0e0000000300000000000c00000000 after=none decoded=on=0 left=0 timer=0 mode=3 head=0 foot=0
+         1796174940.153 19970 20005 I BedNotify: rx=a50b0e0000000300000000000c00000000 after=none decoded=on=0 left=0 timer=0 mode=3 head=0 foot=0
+         1796174942.163 19970 20005 I BedNotify: rx=a50b0e0000000300000000000c00000000 after=none decoded=on=0 left=0 timer=0 mode=3 head=0 foot=0
+         1796174944.112 19970 20005 I BedNotify: rx=a50b0e0000000300000000000c00000000 after=none decoded=on=0 left=0 timer=0 mode=3 head=0 foot=0
+         1796174946.125 19970 20005 I BedNotify: rx=a50b0e0000000300000000000c00000000 after=none decoded=on=0 left=0 timer=0 mode=3 head=0 foot=0
+         1796174947.593 19970 19970 I BedUi   : tap=MASSAGE_TOGGLE
+         1796174947.597 19970 20005 I BedNotify: tx=MASSAGE_TOGGLE
+         1796174947.598 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=0 foot=0 src=PREDICTED
+         1796174947.709 19970 20005 I BedNotify: tx=STOP
+         1796174947.755 19970 20005 I BedNotify: tx=STATUS_QUERY
+         1796174947.819 19970 20005 I BedNotify: rx=a50b0e0002570301010000000c00000000 after=MASSAGE_TOGGLE +221ms decoded=on=1 left=599 timer=10 mode=3 head=1 foot=1
+         1796174947.819 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=1 src=BED
+         1796174948.142 19970 20005 I BedNotify: rx=a50b0e0002570301010000000c00000000 after=MASSAGE_TOGGLE +544ms decoded=on=1 left=599 timer=10 mode=3 head=1 foot=1
+         1796174950.222 19970 20005 I BedNotify: rx=a50b0e0002550301010000000c00000000 after=MASSAGE_TOGGLE +2625ms decoded=on=1 left=597 timer=10 mode=3 head=1 foot=1
+         1796174950.224 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=1 src=BED
+         1796174952.106 19970 20005 I BedNotify: rx=a50b0e0002530301010000000c00000000 after=MASSAGE_TOGGLE +4508ms decoded=on=1 left=595 timer=10 mode=3 head=1 foot=1
+         1796174952.107 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=1 src=BED
+         1796174954.189 19970 20005 I BedNotify: rx=a50b0e0002510301010000000c00000000 after=MASSAGE_TOGGLE +6591ms decoded=on=1 left=593 timer=10 mode=3 head=1 foot=1
+         1796174954.190 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=1 src=BED
+         1796174956.136 19970 20005 I BedNotify: rx=a50b0e00024f0301010000000c00000000 after=MASSAGE_TOGGLE +8538ms decoded=on=1 left=591 timer=10 mode=3 head=1 foot=1
+         1796174956.137 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=1 src=BED
+         1796174958.153 19970 20005 I BedNotify: rx=a50b0e00024d0301010000000c00000000 after=MASSAGE_TOGGLE +10555ms decoded=on=1 left=589 timer=10 mode=3 head=1 foot=1
+         1796174958.154 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=1 src=BED
+         1796174960.233 19970 20005 I BedNotify: rx=a50b0e00024b0301010000000c00000000 after=MASSAGE_TOGGLE +12635ms decoded=on=1 left=587 timer=10 mode=3 head=1 foot=1
+         1796174960.233 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=1 src=BED
+         1796174961.079 19970 19970 I BedUi   : tap=MASSAGE_TIMER
+         1796174961.082 19970 20005 I BedNotify: tx=MASSAGE_TIMER
+         1796174961.083 19970 20005 I BedUi   : state on=1 min=20 timer=20 mode=3 head=1 foot=1 src=PREDICTED
+         1796174961.194 19970 20005 I BedNotify: tx=STOP
+         1796174961.239 19970 20005 I BedNotify: tx=STATUS_QUERY
+         1796174961.272 19970 20005 I BedNotify: rx=a50b0e0004af0301010000000c00000000 after=MASSAGE_TIMER +190ms decoded=on=1 left=1199 timer=20 mode=3 head=1 foot=1
+         1796174961.273 19970 20005 I BedUi   : state on=1 min=20 timer=20 mode=3 head=1 foot=1 src=BED
+         1796174962.116 19970 20005 I BedNotify: rx=a50b0e0004af0301010000000c00000000 after=MASSAGE_TIMER +1034ms decoded=on=1 left=1199 timer=20 mode=3 head=1 foot=1
+         1796174964.197 19970 20005 I BedNotify: rx=a50b0e0004ad0301010000000c00000000 after=MASSAGE_TIMER +3115ms decoded=on=1 left=1197 timer=20 mode=3 head=1 foot=1
+         1796174964.198 19970 20005 I BedUi   : state on=1 min=20 timer=20 mode=3 head=1 foot=1 src=BED
+         1796174966.210 19970 20005 I BedNotify: rx=a50b0e0004ab0301010000000c00000000 after=MASSAGE_TIMER +5128ms decoded=on=1 left=1195 timer=20 mode=3 head=1 foot=1
+         1796174966.211 19970 20005 I BedUi   : state on=1 min=20 timer=20 mode=3 head=1 foot=1 src=BED
+         1796174968.163 19970 20005 I BedNotify: rx=a50b0e0004a80301010000000c00000000 after=MASSAGE_TIMER +7080ms decoded=on=1 left=1192 timer=20 mode=3 head=1 foot=1
+         1796174968.164 19970 20005 I BedUi   : state on=1 min=20 timer=20 mode=3 head=1 foot=1 src=BED
+         1796174970.112 19970 20005 I BedNotify: rx=a50b0e0004a70301010000000c00000000 after=MASSAGE_TIMER +9030ms decoded=on=1 left=1191 timer=20 mode=3 head=1 foot=1
+         1796174970.113 19970 20005 I BedUi   : state on=1 min=20 timer=20 mode=3 head=1 foot=1 src=BED
+         1796174972.127 19970 20005 I BedNotify: rx=a50b0e0004a50301010000000c00000000 after=MASSAGE_TIMER +11044ms decoded=on=1 left=1189 timer=20 mode=3 head=1 foot=1
+         1796174972.127 19970 20005 I BedUi   : state on=1 min=20 timer=20 mode=3 head=1 foot=1 src=BED
+         1796174973.793 19970 19970 I BedUi   : tap=MASSAGE_TIMER
+         1796174973.800 19970 20005 I BedNotify: tx=MASSAGE_TIMER
+         1796174973.801 19970 20005 I BedUi   : state on=1 min=30 timer=30 mode=3 head=1 foot=1 src=PREDICTED
+         1796174973.912 19970 20005 I BedNotify: tx=STOP
+         1796174973.957 19970 20005 I BedNotify: tx=STATUS_QUERY
+         1796174974.143 19970 20005 I BedNotify: rx=a50b0e0007070301010000000c00000000 after=MASSAGE_TIMER +13061ms decoded=on=1 left=1799 timer=30 mode=3 head=1 foot=1
+         1796174974.144 19970 20005 I BedUi   : state on=1 min=30 timer=30 mode=3 head=1 foot=1 src=BED
+         1796174974.148 19970 20005 I BedNotify: rx=a50b0e0007070301010000000c00000000 after=MASSAGE_TIMER +13066ms decoded=on=1 left=1799 timer=30 mode=3 head=1 foot=1
+         1796174976.157 19970 20005 I BedNotify: rx=a50b0e0007050301010000000c00000000 after=MASSAGE_TIMER +15075ms decoded=on=1 left=1797 timer=30 mode=3 head=1 foot=1
+         1796174976.158 19970 20005 I BedUi   : state on=1 min=30 timer=30 mode=3 head=1 foot=1 src=BED
+         1796174978.237 19970 20005 I BedNotify: rx=a50b0e0007030301010000000c00000000 after=MASSAGE_TIMER +17154ms decoded=on=1 left=1795 timer=30 mode=3 head=1 foot=1
+         1796174978.238 19970 20005 I BedUi   : state on=1 min=30 timer=30 mode=3 head=1 foot=1 src=BED
+         1796174980.252 19970 20005 I BedNotify: rx=a50b0e0007010301010000000c00000000 after=MASSAGE_TIMER +19169ms decoded=on=1 left=1793 timer=30 mode=3 head=1 foot=1
+         1796174980.252 19970 20005 I BedUi   : state on=1 min=30 timer=30 mode=3 head=1 foot=1 src=BED
+         1796174982.267 19970 20005 I BedNotify: rx=a50b0e0006ff0301010000000c00000000 after=MASSAGE_TIMER +21185ms decoded=on=1 left=1791 timer=30 mode=3 head=1 foot=1
+         1796174982.268 19970 20005 I BedUi   : state on=1 min=30 timer=30 mode=3 head=1 foot=1 src=BED
+         1796174984.146 19970 20005 I BedNotify: rx=a50b0e0006fd0301010000000c00000000 after=MASSAGE_TIMER +23064ms decoded=on=1 left=1789 timer=30 mode=3 head=1 foot=1
+         1796174984.147 19970 20005 I BedUi   : state on=1 min=30 timer=30 mode=3 head=1 foot=1 src=BED
+         1796174986.097 19970 20005 I BedNotify: rx=a50b0e0006fb0301010000000c00000000 after=MASSAGE_TIMER +25015ms decoded=on=1 left=1787 timer=30 mode=3 head=1 foot=1
+         1796174986.097 19970 20005 I BedUi   : state on=1 min=30 timer=30 mode=3 head=1 foot=1 src=BED
+         1796174986.395 19970 19970 I BedUi   : tap=MASSAGE_TIMER
+         1796174986.401 19970 20005 I BedNotify: tx=MASSAGE_TIMER
+         1796174986.401 19970 20005 I BedUi   : state on=0 min=0 timer=0 mode=3 head=0 foot=0 src=PREDICTED
+         1796174986.509 19970 20005 I BedNotify: tx=STOP
+         1796174986.555 19970 20005 I BedNotify: tx=STATUS_QUERY
+         1796174986.616 19970 20005 I BedNotify: rx=a50b0e0000000300000000000c00000000 after=MASSAGE_TIMER +25534ms decoded=on=0 left=0 timer=0 mode=3 head=0 foot=0
+         1796174986.616 19970 20005 I BedUi   : state on=0 min=0 timer=0 mode=3 head=0 foot=0 src=BED
+         1796174988.117 19970 20005 I BedNotify: rx=a50b0e0000000300000000000c00000000 after=MASSAGE_TIMER +27035ms decoded=on=0 left=0 timer=0 mode=3 head=0 foot=0
+         1796174990.134 19970 20005 I BedNotify: rx=a50b0e0000000300000000000c00000000 after=MASSAGE_TIMER +29051ms decoded=on=0 left=0 timer=0 mode=3 head=0 foot=0
+         1796174992.148 19970 20005 I BedNotify: rx=a50b0e0000000300000000000c00000000 after=MASSAGE_TIMER +31065ms decoded=on=0 left=0 timer=0 mode=3 head=0 foot=0
+         1796174994.222 19970 20005 I BedNotify: rx=a50b0e0000000300000000000c00000000 after=MASSAGE_TIMER +33139ms decoded=on=0 left=0 timer=0 mode=3 head=0 foot=0
+         1796174996.177 19970 20005 I BedNotify: rx=a50b0e0000000300000000000c00000000 after=MASSAGE_TIMER +35095ms decoded=on=0 left=0 timer=0 mode=3 head=0 foot=0
+         1796174998.124 19970 20005 I BedNotify: rx=a50b0e0000000300000000000c00000000 after=MASSAGE_TIMER +37042ms decoded=on=0 left=0 timer=0 mode=3 head=0 foot=0
+         1796174999.491 19970 19970 I BedUi   : tap=MASSAGE_HEAD_UP
+         1796174999.494 19970 20005 I BedNotify: tx=MASSAGE_HEAD_UP
+         1796174999.494 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=0 src=PREDICTED
+         1796174999.605 19970 20005 I BedNotify: tx=STOP
+         1796174999.649 19970 20005 I BedNotify: tx=STATUS_QUERY
+         1796174999.687 19970 20005 I BedNotify: rx=a50b0e0002570301000000000c00000000 after=MASSAGE_HEAD_UP +192ms decoded=on=1 left=599 timer=10 mode=3 head=1 foot=0
+         1796174999.687 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=0 src=BED
+         1796175000.273 19970 20005 I BedNotify: rx=a50b0e0002570301000000000c00000000 after=MASSAGE_HEAD_UP +779ms decoded=on=1 left=599 timer=10 mode=3 head=1 foot=0
+         1796175002.159 19970 20005 I BedNotify: rx=a50b0e0002550301000000000c00000000 after=MASSAGE_HEAD_UP +2664ms decoded=on=1 left=597 timer=10 mode=3 head=1 foot=0
+         1796175002.159 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=0 src=BED
+         1796175004.107 19970 20005 I BedNotify: rx=a50b0e0002530301000000000c00000000 after=MASSAGE_HEAD_UP +4613ms decoded=on=1 left=595 timer=10 mode=3 head=1 foot=0
+         1796175004.108 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=0 src=BED
+         1796175006.123 19970 20005 I BedNotify: rx=a50b0e0002510301000000000c00000000 after=MASSAGE_HEAD_UP +6629ms decoded=on=1 left=593 timer=10 mode=3 head=1 foot=0
+         1796175006.124 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=0 src=BED
+         1796175008.136 19970 20005 I BedNotify: rx=a50b0e00024f0301000000000c00000000 after=MASSAGE_HEAD_UP +8642ms decoded=on=1 left=591 timer=10 mode=3 head=1 foot=0
+         1796175008.137 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=0 src=BED
+         1796175010.220 19970 20005 I BedNotify: rx=a50b0e00024d0301000000000c00000000 after=MASSAGE_HEAD_UP +10726ms decoded=on=1 left=589 timer=10 mode=3 head=1 foot=0
+         1796175010.221 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=0 src=BED
+         1796175012.168 19970 20005 I BedNotify: rx=a50b0e00024b0301000000000c00000000 after=MASSAGE_HEAD_UP +12674ms decoded=on=1 left=587 timer=10 mode=3 head=1 foot=0
+         1796175012.169 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=0 src=BED
+         1796175012.951 19970 19970 I BedUi   : tap=MASSAGE_FOOT_UP
+         1796175012.957 19970 20005 I BedNotify: tx=MASSAGE_FOOT_UP
+         1796175012.959 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=1 src=PREDICTED
+         1796175013.068 19970 20005 I BedNotify: tx=STOP
+         1796175013.115 19970 20005 I BedNotify: tx=STATUS_QUERY
+         1796175013.143 19970 20005 I BedNotify: rx=a50b0e00024a0301010000000c00000000 after=MASSAGE_FOOT_UP +186ms decoded=on=1 left=586 timer=10 mode=3 head=1 foot=1
+         1796175013.144 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=1 src=BED
+         1796175014.117 19970 20005 I BedNotify: rx=a50b0e0002490301010000000c00000000 after=MASSAGE_FOOT_UP +1160ms decoded=on=1 left=585 timer=10 mode=3 head=1 foot=1
+         1796175014.118 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=1 src=BED
+         1796175016.131 19970 20005 I BedNotify: rx=a50b0e0002470301010000000c00000000 after=MASSAGE_FOOT_UP +3174ms decoded=on=1 left=583 timer=10 mode=3 head=1 foot=1
+         1796175016.132 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=1 src=BED
+         1796175018.147 19970 20005 I BedNotify: rx=a50b0e0002450301010000000c00000000 after=MASSAGE_FOOT_UP +5190ms decoded=on=1 left=581 timer=10 mode=3 head=1 foot=1
+         1796175018.149 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=1 src=BED
+         1796175020.227 19970 20005 I BedNotify: rx=a50b0e0002430301010000000c00000000 after=MASSAGE_FOOT_UP +7269ms decoded=on=1 left=579 timer=10 mode=3 head=1 foot=1
+         1796175020.228 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=1 src=BED
+         1796175022.112 19970 20005 I BedNotify: rx=a50b0e0002410301010000000c00000000 after=MASSAGE_FOOT_UP +9155ms decoded=on=1 left=577 timer=10 mode=3 head=1 foot=1
+         1796175022.113 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=1 src=BED
+         1796175024.128 19970 20005 I BedNotify: rx=a50b0e00023f0301010000000c00000000 after=MASSAGE_FOOT_UP +11170ms decoded=on=1 left=575 timer=10 mode=3 head=1 foot=1
+         1796175024.129 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=3 head=1 foot=1 src=BED
+         1796175025.661 19970 19970 I BedUi   : tap=MASSAGE_MODE_NEXT
+         1796175025.667 19970 20005 I BedNotify: tx=MASSAGE_MODE_NEXT
+         1796175025.668 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=1 head=1 foot=1 src=PREDICTED
+         1796175025.779 19970 20005 I BedNotify: tx=STOP
+         1796175025.826 19970 20005 I BedNotify: tx=STATUS_QUERY
+         1796175026.141 19970 20005 I BedNotify: rx=a50b0e00023d0401010000000c00000000 after=MASSAGE_MODE_NEXT +474ms decoded=on=1 left=573 timer=10 mode=4 head=1 foot=1
+         1796175026.142 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=4 head=1 foot=1 src=BED
+         1796175026.147 19970 20005 I BedNotify: rx=a50b0e00023d0401010000000c00000000 after=MASSAGE_MODE_NEXT +480ms decoded=on=1 left=573 timer=10 mode=4 head=1 foot=1
+         1796175028.223 19970 20005 I BedNotify: rx=a50b0e00023b0401010000000c00000000 after=MASSAGE_MODE_NEXT +2555ms decoded=on=1 left=571 timer=10 mode=4 head=1 foot=1
+         1796175028.224 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=4 head=1 foot=1 src=BED
+         1796175030.174 19970 20005 I BedNotify: rx=a50b0e0002390401010000000c00000000 after=MASSAGE_MODE_NEXT +4506ms decoded=on=1 left=569 timer=10 mode=4 head=1 foot=1
+         1796175030.175 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=4 head=1 foot=1 src=BED
+         1796175032.315 19970 20005 I BedNotify: rx=a50b0e0002370401010000000c00000000 after=MASSAGE_MODE_NEXT +6647ms decoded=on=1 left=567 timer=10 mode=4 head=1 foot=1
+         1796175032.315 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=4 head=1 foot=1 src=BED
+         1796175034.139 19970 20005 I BedNotify: rx=a50b0e0002350401010000000c00000000 after=MASSAGE_MODE_NEXT +8471ms decoded=on=1 left=565 timer=10 mode=4 head=1 foot=1
+         1796175034.139 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=4 head=1 foot=1 src=BED
+         1796175036.347 19970 20005 I BedNotify: rx=a50b0e0002330401010000000c00000000 after=MASSAGE_MODE_NEXT +10680ms decoded=on=1 left=563 timer=10 mode=4 head=1 foot=1
+         1796175036.348 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=4 head=1 foot=1 src=BED
+         1796175038.169 19970 20005 I BedNotify: rx=a50b0e0002310401010000000c00000000 after=MASSAGE_MODE_NEXT +12501ms decoded=on=1 left=561 timer=10 mode=4 head=1 foot=1
+         1796175038.169 19970 20005 I BedUi   : state on=1 min=10 timer=10 mode=4 head=1 foot=1 src=BED
+         1796175038.800 19970 19970 I BedUi   : tap=STOP
+         1796175038.805 19970 20005 I BedNotify: tx=STOP
+         1796175038.825 19970 20005 I BedNotify: tx=ALL_MASSAGE_OFF
+         1796175038.826 19970 20005 I BedUi   : state on=0 min=0 timer=0 mode=4 head=0 foot=0 src=PREDICTED
+         1796175038.936 19970 20005 I BedNotify: tx=STOP
+         1796175038.982 19970 20005 I BedNotify: tx=STATUS_QUERY
+         1796175039.079 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +253ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175039.079 19970 20005 I BedUi   : state on=0 min=0 timer=0 mode=4 head=0 foot=0 src=BED
+         1796175040.118 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +1292ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175042.133 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +3307ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175044.150 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +5324ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175046.158 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +7333ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175048.111 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +9286ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175050.125 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +11299ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175051.626 19970 19970 I BedUi   : tap=STOP
+         1796175051.630 19970 20005 I BedNotify: tx=STOP
+         1796175051.650 19970 20005 I BedNotify: tx=ALL_MASSAGE_OFF
+         1796175051.650 19970 20005 I BedUi   : state on=0 min=0 timer=0 mode=4 head=0 foot=0 src=PREDICTED
+         1796175051.761 19970 20005 I BedNotify: tx=STOP
+         1796175051.807 19970 20005 I BedNotify: tx=STATUS_QUERY
+         1796175051.885 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +13060ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175051.886 19970 20005 I BedUi   : state on=0 min=0 timer=0 mode=4 head=0 foot=0 src=BED
+         1796175052.144 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +13318ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175054.159 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +15334ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175056.107 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +17281ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175058.124 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +19299ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175060.139 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +21313ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175062.218 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +23393ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175064.170 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +25344ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175066.117 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +27292ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175068.133 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +29307ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175070.215 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +31389ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175072.164 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +33338ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175074.114 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +35288ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175076.128 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +37303ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175078.469 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +39643ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175080.350 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +41524ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175082.108 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +43283ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175084.189 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +45364ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175086.139 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +47314ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175088.155 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +49329ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175090.169 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +51344ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175092.117 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +53291ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175094.198 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +55372ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175096.150 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +57324ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175098.165 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +59340ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175100.114 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +61288ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175102.129 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +63303ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175104.210 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +65384ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175106.159 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +67333ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175108.109 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +69283ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175110.124 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +71298ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175112.138 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +73312ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175114.155 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +75329ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175116.170 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +77344ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
+         1796175118.181 19970 20005 I BedNotify: rx=a50b0e0000000400000000000c00000000 after=ALL_MASSAGE_OFF +79355ms decoded=on=0 left=0 timer=0 mode=4 head=0 foot=0
