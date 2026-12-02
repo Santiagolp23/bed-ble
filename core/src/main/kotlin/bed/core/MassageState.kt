@@ -59,6 +59,9 @@ class MassageState(
     var source: Source = Source.NONE
         private set
 
+    /** The key whose result the screen is waiting for (shown as pending), or null. */
+    val pending: BedCommand? get() = TODO()
+
     private val createdAt = clock()
     private var lastReplyAt: Long? = null
     private var keyAt: Long? = null // a prediction is waiting for its confirmation
