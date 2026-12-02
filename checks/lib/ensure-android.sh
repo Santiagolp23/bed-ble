@@ -26,8 +26,12 @@ if [[ ! -x $SDK/cmdline-tools/latest/bin/sdkmanager ]]; then
   mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
 fi
 if [[ ! -d $SDK/platforms/android-36 || ! -d $SDK/build-tools/36.0.0 ]]; then
-  yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" --licenses >/dev/null
-  "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" "platforms;android-36" "build-tools;36.0.0" >/dev/null
+  PROXY=()  # sdkmanager (a JVM) ignores https_proxy
+  [[ ${https_proxy:-} =~ ^https?://([^:/]+):([0-9]+) ]] && PROXY=(--proxy=http "--proxy_host=${BASH_REMATCH[1]}" "--proxy_port=${BASH_REMATCH[2]}")
+  SDKM=("$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" "${PROXY[@]}")
+  (set +o pipefail; yes | "${SDKM[@]}" --licenses >/dev/null)
+  "${SDKM[@]}" "platforms;android-36" "build-tools;36.0.0" | grep -vE '^\[|^Loading' || true
+  [[ -d $SDK/platforms/android-36 && -d $SDK/build-tools/36.0.0 ]] || { echo "sdkmanager failed" >&2; exit 1; }
 fi
 echo "sdk.dir=$SDK" > local.properties
 echo "$SDK"

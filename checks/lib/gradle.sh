@@ -8,4 +8,4 @@ export JAVA_HOME="$HOME/.local/opt/jdk" ANDROID_HOME="${ANDROID_HOME:-$HOME/.loc
 if [[ ${https_proxy:-} =~ ^https?://([^:/]+):([0-9]+) ]]; then
   export GRADLE_OPTS="-Dhttps.proxyHost=${BASH_REMATCH[1]} -Dhttps.proxyPort=${BASH_REMATCH[2]} -Dhttp.proxyHost=${BASH_REMATCH[1]} -Dhttp.proxyPort=${BASH_REMATCH[2]} -Dhttp.nonProxyHosts=localhost|127.0.0.1"
 fi
-./gradlew --console=plain -q "$@"
+./gradlew --console=plain "$@"

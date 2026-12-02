@@ -26,14 +26,25 @@ data class UiState(
     val link: LinkState = LinkState.SEARCHING,
     val found: List<FoundBed> = emptyList(),
     val active: BedCommand? = null,
-    @StringRes val message: Int? = null,
+    @param:StringRes val message: Int? = null,
 )
+
+/** What the screen can ask for. [BedViewModel] is the real one; UI tests use a recorder. */
+interface BedActions {
+    fun press(cmd: BedCommand)
+    fun release(cmd: BedCommand)
+    fun stop()
+    fun onPermissionsChanged()
+    fun choose(bed: FoundBed)
+    fun changeBed()
+    fun dismissMessage()
+}
 
 /**
  * Owns the BLE thread. Every call into [BleLink] and [BedController] is posted to that one
  * thread, so the safety logic in bed.core never sees two callers at once.
  */
-class BedViewModel(app: Application) : AndroidViewModel(app) {
+class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
     private val thread = HandlerThread("bed-ble").apply { start() }
     private val handler = Handler(thread.looper)
     private val _ui = MutableStateFlow(UiState())
@@ -74,12 +85,12 @@ class BedViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun press(cmd: BedCommand) = post { if (link.isReady) controller.press(cmd) }
+    override fun press(cmd: BedCommand) = post { if (link.isReady) controller.press(cmd) }
 
-    fun release(cmd: BedCommand) = post { controller.release(cmd) }
+    override fun release(cmd: BedCommand) = post { controller.release(cmd) }
 
     /** STOP now: finger cancelled, app paused, STOP button. Never an error when not connected. */
-    fun stop() = post { if (link.isReady) controller.cancel() else controller.linkLost() }
+    override fun stop() = post { if (link.isReady) controller.cancel() else controller.linkLost() }
 
     fun onForeground() = post { link.setForeground(true) }
 
@@ -88,16 +99,16 @@ class BedViewModel(app: Application) : AndroidViewModel(app) {
         link.setForeground(false)
     }
 
-    fun onPermissionsChanged() = post { link.start() }
+    override fun onPermissionsChanged() = post { link.start() }
 
-    fun choose(bed: FoundBed) = post { link.choose(bed.address) }
+    override fun choose(bed: FoundBed) = post { link.choose(bed.address) }
 
-    fun changeBed() = post {
+    override fun changeBed() = post {
         if (link.isReady) controller.cancel()
         link.forgetBed()
     }
 
-    fun dismissMessage() = _ui.update { it.copy(message = null) }
+    override fun dismissMessage() = _ui.update { it.copy(message = null) }
 
     private fun post(block: () -> Unit) {
         handler.post(block)

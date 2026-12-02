@@ -40,8 +40,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+    testOptions { unitTests.isIncludeAndroidResources = true } // Robolectric UI tests need resources
     lint {
         abortOnError = true
+        warningsAsErrors = true // a new lint warning fails checks/standard
         checkReleaseBuilds = false
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
     }
@@ -61,4 +63,20 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material3)
     testImplementation(libs.junit)
+    testImplementation(kotlin("test-junit"))
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
+
+// Robolectric downloads its android-all jar inside the test JVM: hand it the sandbox proxy, if any.
+tasks.withType<Test>().configureEach {
+    System.getProperty("https.proxyHost")?.let { host ->
+        val port = System.getProperty("https.proxyPort") ?: "3128"
+        systemProperty("robolectric.dependency.proxy.host", host)
+        systemProperty("robolectric.dependency.proxy.port", port)
+        systemProperty("https.proxyHost", host)
+        systemProperty("https.proxyPort", port)
+    }
 }

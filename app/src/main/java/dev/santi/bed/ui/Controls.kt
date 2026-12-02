@@ -91,9 +91,9 @@ private fun Pad(text: String, enabled: Boolean, highlight: Boolean, modifier: Mo
     Box(
         modifier
             .heightIn(min = 56.dp)
+            .alpha(if (enabled) 1f else 0.35f) // before background(), so the whole button fades
             .clip(RoundedCornerShape(14.dp))
             .background(if (highlight) colors.primary else colors.surfaceVariant)
-            .alpha(if (enabled) 1f else 0.4f)
             .semantics { role = Role.Button }
             .padding(horizontal = 8.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,

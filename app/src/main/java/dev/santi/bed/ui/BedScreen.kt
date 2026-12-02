@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import bed.core.BedCommand
+import dev.santi.bed.BedActions
 import dev.santi.bed.BedViewModel
 import dev.santi.bed.R
 import dev.santi.bed.UiState
@@ -56,11 +58,23 @@ fun BedTheme(content: @Composable () -> Unit) {
 @Composable
 fun BedScreen(vm: BedViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    BedScreen(ui, vm)
+}
+
+/** Stateless screen: tests render it with a fixed [UiState] and fake [BedActions]. */
+@Composable
+fun BedScreen(ui: UiState, vm: BedActions) {
+    // Surface sets the content color (onBackground) for every Text below; a bare background()
+    // leaves Text black on the dark theme (bug seen in the first screenshots).
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Content(ui, vm) }
+}
+
+@Composable
+private fun Content(ui: UiState, vm: BedActions) {
     val connected = ui.link == LinkState.CONNECTED
     Column(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
@@ -116,7 +130,7 @@ private fun StatusChip(link: LinkState, onChangeBed: () -> Unit) {
 }
 
 @Composable
-private fun LinkHelp(ui: UiState, vm: BedViewModel) {
+private fun LinkHelp(ui: UiState, vm: BedActions) {
     val ctx = LocalContext.current
     val perms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         vm.onPermissionsChanged()
@@ -196,7 +210,7 @@ private val MOVE_ROWS = listOf(
 )
 
 @Composable
-private fun MoveSection(ui: UiState, enabled: Boolean, vm: BedViewModel) {
+private fun MoveSection(ui: UiState, enabled: Boolean, vm: BedActions) {
     SectionTitle(R.string.section_move)
     Text(stringResource(R.string.hint_hold), style = MaterialTheme.typography.bodySmall)
     MOVE_ROWS.forEach { (label, up, down) ->
@@ -239,19 +253,19 @@ private val MASSAGE = listOf(
 )
 
 @Composable
-private fun PresetSection(enabled: Boolean, vm: BedViewModel) {
+private fun PresetSection(enabled: Boolean, vm: BedActions) {
     SectionTitle(R.string.section_presets)
-    TapGrid(PRESETS, columns = 3, enabled, vm)
+    TapGrid(PRESETS, columns = 2, enabled, vm)
 }
 
 @Composable
-private fun MassageSection(enabled: Boolean, vm: BedViewModel) {
+private fun MassageSection(enabled: Boolean, vm: BedActions) {
     SectionTitle(R.string.section_massage)
     TapGrid(MASSAGE, columns = 2, enabled, vm)
 }
 
 @Composable
-private fun TapGrid(items: List<Pair<Int, BedCommand>>, columns: Int, enabled: Boolean, vm: BedViewModel) {
+private fun TapGrid(items: List<Pair<Int, BedCommand>>, columns: Int, enabled: Boolean, vm: BedActions) {
     items.chunked(columns).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { (text, cmd) ->
