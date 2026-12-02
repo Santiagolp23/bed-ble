@@ -49,3 +49,9 @@
 - MassageState.pending is only cleared by an accepted reply or PARAR. If the bed stops answering after a mode or level key, the '…' stays until reconnect (STALE is still shown).
 - BedViewModel.press predicts and sets pending even when controller.press fails to send (SendFailed). The '…' then waits for a reply to a key that was never sent.
 - BedScreen.kt TopBar has a stray blank line inside the Row.
+
+## 2026-12-01 iter/006-sim-bed round 2
+- Round 1 had no blockers, so there was nothing to re-check. The fix diff adds no new blockers.
+- FakeBed.kt:85: the lambda passed to `schedule` has type () -> Unit, so `this` is FakeBed. statusReply() now runs under the same lock as the rest of FakeBed.
+- MassageState.kt:90: when the bed goes STALE, the pending key is now cleared. That fixes the '…' that stayed on screen until reconnect.
+- specs/006-sim-bed.md: INV-4 now covers motor frames only, with presets excluded by AC-30/A-21. This resolves the conflict noted in round 1, but it is a spec text change the owner may want to confirm.
