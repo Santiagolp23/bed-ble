@@ -2,9 +2,11 @@ package bed.core
 
 import org.junit.Test
 import kotlin.test.assertTrue
-import kotlin.test.assertFalse
 
-/** B-2 (review of spec 002, round 1): PARAR must send all-massage-off even when the app thinks massage is off. */
+/**
+ * B-2 (review of spec 002, round 1): PARAR must send all-massage-off even when the app thinks massage is off.
+ * AC-25 (spec 004) supersedes B-2's "a verified report of off can skip it": it is always sent.
+ */
 class PararPolicyTest {
     @Test
     fun `B-2 PARAR sends massage off even after the app recorded massage as off`() {
@@ -26,10 +28,32 @@ class PararPolicyTest {
     }
 
     @Test
-    fun `B-2 only a verified bed report of off can skip it`() {
+    fun `AC-25 PARAR sends massage off even when a verified bed report says off`() {
         val model = MassageModel()
-        assertFalse(PararPolicy.sendMassageOff(model, MassageStatus(false, 0, 0, 0), decoderVerified = true))
+        assertTrue(PararPolicy.sendMassageOff(model, MassageStatus(false, 0, 0, 0), decoderVerified = true))
+        assertTrue(PararPolicy.sendMassageOff(model, MassageStatus(false, 0, 0, 0, 0, 1), decoderVerified = true))
         assertTrue(PararPolicy.sendMassageOff(model, MassageStatus(true, 10, 1, 1), decoderVerified = true))
         assertTrue(PararPolicy.sendMassageOff(model, MassageStatus.UNKNOWN, decoderVerified = true))
+    }
+
+    @Test
+    fun `AC-25 PARAR sends massage off for every combination of model, report and verified flag`() {
+        val reports = listOf(
+            null,
+            MassageStatus.UNKNOWN,
+            MassageStatus(false, 0, 0, 0, 0, 1),
+            MassageStatus(true, 10, 0, 1, 599, 1),
+            MassageStatus(true, 30, 3, 3, 1799, 3),
+        )
+        for (modelOn in listOf(null, true, false)) for (report in reports) for (verified in listOf(true, false)) {
+            val model = MassageModel().apply {
+                onMassageOff()
+                if (modelOn == null) reset() else if (modelOn) onSent(BedCommand.MASSAGE_TOGGLE)
+            }
+            assertTrue(
+                PararPolicy.sendMassageOff(model, report, verified),
+                "model on=$modelOn report=$report verified=$verified",
+            )
+        }
     }
 }

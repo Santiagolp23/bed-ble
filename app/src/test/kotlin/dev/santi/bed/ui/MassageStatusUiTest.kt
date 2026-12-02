@@ -25,9 +25,10 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
- * AC-18: with the decoder unverified, the ON/OFF key shows the app model with the "según la app" note,
- * and the timer LEDs stay off unless the decoder reports a timer.
- * Interface used: UiState.massage = MassageView(status, fromBed); LED "on" = Selected semantics.
+ * AC-18: the ON/OFF key shows the massage state, and the timer LEDs stay off unless the decoder reports a timer.
+ * Spec 004 changed the note: it shows only when the bed's state is stale ("Sin respuesta de la cama"),
+ * never for the app's own record ("según la app" is gone).
+ * Interface used: UiState.massage = MassageView(status, fromBed, stale); LED "on" = Selected semantics.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w360dp-h728dp-xxhdpi")
@@ -70,12 +71,22 @@ class MassageStatusUiTest {
         return R.string::class.java.fields.map { ctx.getString(it.getInt(null)) }.toSet()
     }
 
+    /** The note's text, or "" when the note is not on screen. */
+    private fun noteText(): String = rule.tagged("massage_source_note")["massage_source_note"]?.let { allText(it).trim() } ?: ""
+
     @Test
-    fun `AC-18 the app model shows the note from strings_xml`() {
-        start(appModel(on = true))
-        val note = allText(node("massage_source_note")).trim()
-        assertTrue(note.isNotEmpty(), "massage_source_note has no text")
+    fun `AC-18 the note shows only when stale, with text from strings_xml`() {
+        val bedOn = MassageStatus(true, 10, 1, 1, 599, 1)
+        start(MassageView(bedOn, fromBed = true, stale = true))
+        val note = noteText()
+        assertTrue(note.isNotEmpty(), "massage_source_note has no text while stale")
         assertTrue(note in appStrings(), "note '$note' is not a string resource (hard-coded copy?)")
+        show(MassageView(bedOn, fromBed = true, stale = false))
+        assertEquals("", noteText(), "note shown with a fresh bed state")
+        show(appModel(on = true))
+        assertEquals("", noteText(), "note shown for the app's own record")
+        show(MassageView(MassageStatus.UNKNOWN, fromBed = false))
+        assertEquals("", noteText(), "note shown before anything was received")
     }
 
     @Test
