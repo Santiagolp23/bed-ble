@@ -165,4 +165,23 @@ class MassageLiveUiTest {
             assertTrue(!unknownMarkShown(), "'${unknownMark()}' shown for $v")
         }
     }
+
+    @Test
+    fun `AC-32 a pending mode or level key shows the pending mark, never a guessed value`() {
+        val pending = ctx.getString(R.string.massage_pending)
+        show(fromBed(bedOn(599, 10, mode = 4, head = 1, foot = 1)).copy(pending = BedCommand.MASSAGE_MODE_NEXT))
+        assertEquals(ctx.getString(R.string.massage_mode_pending), text("level_mode"))
+        assertTrue(!text("level_mode").contains("5"), "guessed mode shown: ${text("level_mode")}")
+        show(fromBed(bedOn(599, 10, head = 1)).copy(pending = BedCommand.MASSAGE_HEAD_UP))
+        assertEquals(pending, text("level_head"))
+        assertEquals(ctx.getString(R.string.massage_level, 1), text("level_foot"), "foot is not pending")
+        show(fromBed(bedOn(599, 10, head = 1, foot = 3)))
+        assertEquals(ctx.getString(R.string.massage_level, 3), text("level_foot"), "the bed value once it answers")
+    }
+
+    @Test
+    fun `B3 AC-33 the lounge key reads Lounge`() {
+        show(fromBed(bedOff()))
+        assertEquals("Lounge", allText(node(keyTag(BedCommand.LOUNGE))).trim())
+    }
 }

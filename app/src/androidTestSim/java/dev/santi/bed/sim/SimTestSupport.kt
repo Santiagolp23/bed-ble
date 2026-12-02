@@ -1,0 +1,69 @@
+package dev.santi.bed.sim
+
+import android.os.SystemClock
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.ext.junit.rules.ActivityScenarioRule
+import bed.core.BedCommand
+import bed.core.FakeBed
+import dev.santi.bed.MainActivity
+import dev.santi.bed.ble.Links
+import kotlin.test.assertTrue
+import kotlin.test.fail
+
+typealias SimRule = AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>
+
+/** The simulated bed inside the app under test (same process). */
+val bed: FakeBed get() = Links.bed ?: fail("no simulated bed: is this the sim flavor?")
+
+fun now(): Long = SystemClock.uptimeMillis()
+
+/** Waits (real time) until [cond] holds, or fails with [what]. */
+fun waitFor(what: String, timeoutMs: Long = 3_000, cond: () -> Boolean) {
+    val end = now() + timeoutMs
+    while (now() < end) {
+        if (cond()) return
+        Thread.sleep(20)
+    }
+    assertTrue(cond(), "timed out after $timeoutMs ms: $what")
+}
+
+/** Opens the app and waits until it is connected to the simulated bed. */
+fun SimRule.connected() {
+    val want = activity.getString(dev.santi.bed.R.string.status_connected)
+    waitFor("status '$want'", 5_000) { runCatching { tagText("status_chip") }.getOrNull() == want }
+}
+
+fun text(config: androidx.compose.ui.semantics.SemanticsConfiguration): String =
+    config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: ""
+
+/** Text of the node tagged [tag] (unmerged). */
+fun SimRule.tagText(tag: String): String =
+    onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.TestTag, tag), useUnmergedTree = true)
+        .fetchSemanticsNodes().joinToString(" ") { text(it.config) }
+
+fun SimRule.tap(cmd: BedCommand) = tapTag("key_${cmd.name}")
+
+fun SimRule.tapTag(tag: String) {
+    onNodeWithTag(tag).performTouchInput { down(center); up() }
+}
+
+/** Frames the bed received in [from, to], by name. */
+fun framesBetween(from: Long, to: Long): List<FakeBed.Frame> = bed.frames.filter { it.t in from..to }
+
+/** Massage off and motors still, so each test starts from a known state. */
+fun SimRule.resetBed() {
+    tapTag("key_STOP_ALL")
+    waitFor("massage off") { !bed.massageOn }
+    Thread.sleep(400)
+}
+
+/** Starts massage, so status replies change every 2 s during the test (they caused recompositions). */
+fun SimRule.startMassage() {
+    if (!bed.massageOn) tap(BedCommand.MASSAGE_TOGGLE)
+    waitFor("massage on") { bed.massageOn }
+}

@@ -149,10 +149,10 @@ fun MassagePanel(ui: UiState, enabled: Boolean, vm: BedActions) {
             }
         }
         KeyRow {
-            LevelKey(R.string.massage_head, status.head, "level_head", BedCommand.MASSAGE_HEAD_DOWN, BedCommand.MASSAGE_HEAD_UP,
+            LevelKey(R.string.massage_head, status.head, ui.massage.pending, "level_head", BedCommand.MASSAGE_HEAD_DOWN, BedCommand.MASSAGE_HEAD_UP,
                 R.string.desc_massage_head_down, R.string.desc_massage_head_up, enabled, vm, Modifier.weight(1f))
             TimerKey(status, enabled, vm, Modifier.weight(1.15f))
-            LevelKey(R.string.massage_foot, status.foot, "level_foot", BedCommand.MASSAGE_FOOT_DOWN, BedCommand.MASSAGE_FOOT_UP,
+            LevelKey(R.string.massage_foot, status.foot, ui.massage.pending, "level_foot", BedCommand.MASSAGE_FOOT_DOWN, BedCommand.MASSAGE_FOOT_UP,
                 R.string.desc_massage_foot_down, R.string.desc_massage_foot_up, enabled, vm, Modifier.weight(1f))
         }
         KeyRow {
@@ -170,7 +170,12 @@ fun MassagePanel(ui: UiState, enabled: Boolean, vm: BedActions) {
                 }
             }
             SplitKey(
-                status.mode?.let { stringResource(R.string.massage_mode_level, it) } ?: stringResource(R.string.massage_mode),
+                when {
+                    ui.massage.pending == BedCommand.MASSAGE_MODE_NEXT || ui.massage.pending == BedCommand.MASSAGE_MODE_PREV ->
+                        stringResource(R.string.massage_mode_pending)
+                    status.mode != null -> stringResource(R.string.massage_mode_level, status.mode!!)
+                    else -> stringResource(R.string.massage_mode)
+                },
                 "◀", "▶", enabled,
                 onMinus = { vm.press(BedCommand.MASSAGE_MODE_PREV) }, onPlus = { vm.press(BedCommand.MASSAGE_MODE_NEXT) },
                 minusTag = keyTag(BedCommand.MASSAGE_MODE_PREV), plusTag = keyTag(BedCommand.MASSAGE_MODE_NEXT),
@@ -198,6 +203,7 @@ fun MassagePanel(ui: UiState, enabled: Boolean, vm: BedActions) {
 private fun LevelKey(
     label: Int,
     level: Int?,
+    pending: BedCommand?,
     tag: String,
     down: BedCommand,
     up: BedCommand,
@@ -214,7 +220,11 @@ private fun LevelKey(
         modifier = modifier.height(56.dp),
         minusDescription = stringResource(downDesc),
         plusDescription = stringResource(upDesc),
-        detail = level?.let { stringResource(R.string.massage_level, it) },
+        detail = if (pending == down || pending == up) {
+            stringResource(R.string.massage_pending) // waiting for the bed: no guessed level (spec 006 B2)
+        } else {
+            level?.let { stringResource(R.string.massage_level, it) }
+        },
         detailTag = tag,
         lit = (level ?: 0) > 0,
         fireOnDown = true,

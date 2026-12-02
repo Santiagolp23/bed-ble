@@ -54,7 +54,7 @@ You own these words. Change the text column, tell me, and I'll update
 | `desc_flat` | Plana |
 | `key_anti_snore` | Antirronquido |
 | `desc_anti_snore` | Antirronquido |
-| `key_lounge` | Descanso |
+| `key_lounge` | Lounge |
 | `key_tv` | TV/PC |
 | `led_10` | 10 min |
 | `led_20` | 20 min |
@@ -81,6 +81,9 @@ You own these words. Change the text column, tell me, and I'll update
 | `massage_mode_level` | Modo %1$d |
 | `massage_no_reply` | Sin respuesta de la cama |
 | `desc_stop` | Parar todo |
+| `sim_label` | SIMULADO |
+| `massage_pending` | … |
+| `massage_mode_pending` | Modo … |
 | `confirm_forget` | ¿Olvidar esta cama y buscar otra? |
 | `action_forget_yes` | Sí, olvidar |
 | `action_forget_no` | No |

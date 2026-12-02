@@ -1,0 +1,64 @@
+package dev.santi.bed.sim
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.TextLayoutResult
+import dev.santi.bed.MainActivity
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import kotlin.test.assertTrue
+
+/** AC-35 on the A06's real screen: every key fits above PARAR, nothing scrolls, no word is split. */
+class ScreenTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    @Before
+    fun setUp() {
+        rule.connected()
+        rule.resetBed()
+        rule.startMassage() // longest texts on screen ("quedan 10 min", levels)
+        Thread.sleep(600)
+    }
+
+    @Test
+    fun `AC-35 every key fits on the phone screen above PARAR and nothing scrolls`() {
+        val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        val keys = rule.onAllNodes(SemanticsMatcher("tagged key") {
+            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("key_") == true
+        }, useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue(keys.size >= 30, "only ${keys.size} keys found")
+        val stop = keys.first { it.config[SemanticsProperties.TestTag] == "key_STOP_ALL" }.boundsInRoot
+        for (k in keys) {
+            val r = k.boundsInRoot
+            val tag = k.config[SemanticsProperties.TestTag]
+            assertTrue(r.top >= root.top - 1 && r.bottom <= root.bottom + 1 && r.width > 0, "$tag $r is off screen $root")
+            if (tag != "key_STOP_ALL") assertTrue(r.bottom <= stop.top + 1, "$tag $r overlaps PARAR $stop")
+        }
+        val scrolls = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange), useUnmergedTree = true)
+            .fetchSemanticsNodes().filter { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() > 0f }
+        assertTrue(scrolls.isEmpty(), "something scrolls")
+    }
+
+    @Test
+    fun `AC-35 no word is split across lines on the phone`() {
+        val broken = mutableListOf<String>()
+        for (node in rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            val layout = layouts.firstOrNull() ?: continue
+            val text = layout.layoutInput.text.text
+            for (line in 0 until layout.lineCount - 1) {
+                val end = layout.getLineEnd(line)
+                if (end in 1 until text.length && text[end - 1].isLetter() && text[end].isLetter()) {
+                    broken += "${text.substring(0, end)}|${text.substring(end)}"
+                }
+            }
+        }
+        assertTrue(broken.isEmpty(), "words split across lines: $broken")
+    }
+}

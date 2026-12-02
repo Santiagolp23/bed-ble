@@ -34,8 +34,11 @@ if [[ $STACK == *py* ]]; then
 fi
 if [[ $STACK == *android* ]]; then
   echo "mutation: no Kotlin mutation tool in this kit yet, skipped"
-  step "gradle: assembleDebug + lint + unit tests" "$ROOT/checks/lib/gradle.sh" assembleDebug lintDebug :core:test testDebugUnitTest
+  # Two flavors: real (Bluetooth) and sim (simulated bed); the sim's on-device suite is built here, run on the A06.
+  step "gradle: real+sim APKs, sim on-device suite, lint, unit tests" "$ROOT/checks/lib/gradle.sh" \
+    assembleRealDebug assembleSimDebug assembleSimDebugAndroidTest lintRealDebug lintSimDebug   :core:test testRealDebugUnitTest testSimDebugUnitTest
   step "apk: permissions are exactly the allowed ones" "$ROOT/checks/lib/apk-permissions.sh"
-  step "device test script vs fake adb" "$ROOT/device/test/smoke.sh"
+  step "real-bed smoke script vs fake adb (real A06 capture)" "$ROOT/device/test/smoke.sh"
+  step "sim scripts vs fake adb" "$ROOT/device/test/sim-smoke.sh"
 fi
 finish standard

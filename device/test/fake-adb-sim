@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Fake adb for smoke-testing device/a06-sim-test.sh and device/a06-hold.sh without a phone.
+Log lines use the exact layout of the REAL A06 capture (fixtures/a06-v0.1.29-logcat.txt): padded tags, CR line
+ends; `logline()` is checked against that file below. The uiautomator dump is the real A06 dump plus the SIMULADO
+label. `am instrument` prints fixtures/instrument-$FAKE_INSTRUMENT.txt (pass|fail).
+FAKE_LOCKED=1: locked phone. FAKE_HOLD_BREAK_MS=n: the simulated app sends STOP n ms into a hold (B1)."""
+import os, re, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FX = os.path.join(HERE, "fixtures")
+D = os.environ["FAKE_DIR"]
+LOG = os.path.join(D, "log")
+
+
+def logline(t, tag, msg, pid=19970, tid=20005):
+    return f"{t:>23.3f} {pid:5d} {tid:5d} I {tag:<8}: {msg}\r\n"
+
+
+# Guard: the generated layout must equal the real capture's, byte for byte.
+real = next(l for l in open(os.path.join(FX, "a06-v0.1.29-logcat.txt"), newline="") if " I BedUi   : " in l)
+m = re.match(r"^\s*(\d+\.\d{3}) (\d+) (\d+) I BedUi   : (.*)\r\n$", real)
+assert m and logline(float(m.group(1)), "BedUi", m.group(4), int(m.group(2)), int(m.group(3))) == real, "log layout drifted from the real capture"
+
+
+def append(lines):
+    with open(LOG, "a", newline="") as f:
+        f.writelines(lines)
+
+
+def dump():
+    xml = open(os.path.join(FX, "a06-v0.1.29-ui.xml"), encoding="utf-8").read()
+    node = '<node index="0" text="SIMULADO" resource-id="" class="android.widget.TextView" package="dev.santi.bed.sim" ' \
+           'content-desc="" selected="false" bounds="[240,79][330,120]" />'
+    open(os.path.join(D, "ui.xml"), "w", encoding="utf-8").write(xml.replace("</hierarchy>", node + "</hierarchy>"))
+
+
+a = sys.argv[1:]
+cmd = " ".join(a[1:]) if a[:1] == ["shell"] else ""
+if a[:1] == ["get-state"]:
+    print("device")
+elif a[:1] == ["install"]:
+    print("Success\r")
+elif a[:2] == ["logcat", "-c"]:
+    open(LOG, "w").close()
+elif a[:1] == ["logcat"]:
+    open(LOG, "a").close()
+    os.execvp("tail", ["tail", "-f", "-n", "+1", LOG])
+elif a[:2] == ["exec-out", "cat"]:
+    sys.stdout.write(open(os.path.join(D, "ui.xml"), encoding="utf-8").read())
+elif a[:1] == ["pull"]:
+    open(a[2], "w").write("mp4")
+elif cmd.startswith("dumpsys window"):
+    print(f"    isKeyguardShowing={'true' if os.environ.get('FAKE_LOCKED') else 'false'}\r")
+elif cmd.startswith("dumpsys package"):
+    print("    versionName=0.1.40-sim\r")
+elif cmd.startswith("pm path"):
+    print("package:/data/app/dev.santi.bed.sim/base.apk\r")
+elif cmd.startswith("settings get"):
+    print("30000\r")
+elif cmd.startswith("getprop"):
+    print("SM-A065M\r")
+elif cmd.startswith("uiautomator dump"):
+    dump()
+elif cmd.startswith("ls /sdcard"):
+    print("Download\r\nbed-sim-1.mp4\r")
+elif cmd.startswith("screenrecord"):
+    time.sleep(2)
+elif cmd.startswith("am instrument"):
+    sys.stdout.write(open(os.path.join(FX, f"instrument-{os.environ.get('FAKE_INSTRUMENT', 'pass')}.txt")).read().replace("\n", "\r\n"))
+elif cmd.startswith("input swipe"):
+    ms = int(a[7])  # shell input swipe x y x y ms
+    brk = int(os.environ.get("FAKE_HOLD_BREAK_MS", "0"))
+    t0 = time.time()
+    lines = [logline(t0, "BedUi", "tap=HEAD_UP")]
+    end = ms if not brk else brk
+    for k in range(0, end, 300):
+        lines.append(logline(t0 + (k + 4) / 1000, "BedSim", f"rx HEAD_UP 05020000000100 | head={k / 250:.1f}"))
+    lines.append(logline(t0 + (end + 210) / 1000, "BedSim", "rx STOP 05020000000000 | head=x"))
+    append(lines)
+    time.sleep(ms / 1000)  # like the real `input swipe`, block for the whole hold

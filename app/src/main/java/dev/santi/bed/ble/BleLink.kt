@@ -58,7 +58,7 @@ class BleLink(
     private val onFound: (List<FoundBed>) -> Unit,
     private val onLinkLost: () -> Unit,
     private val onNotify: (ByteArray) -> Unit = {},
-) : FrameSink {
+) : BedLink {
     private val adapter: BluetoothAdapter? = ctx.getSystemService(BluetoothManager::class.java)?.adapter
     private var gatt: BluetoothGatt? = null
     private var writeChar: BluetoothGattCharacteristic? = null
@@ -67,7 +67,7 @@ class BleLink(
     private val pacer = ScanPacer(HandlerScheduler(handler), MIN_SCAN_GAP_MS)
     private val found = linkedMapOf<String, FoundBed>()
 
-    var isReady = false
+    override var isReady = false
         private set
 
     private val retry = Runnable { start() }
@@ -76,7 +76,7 @@ class BleLink(
     private val readyFallback = Runnable { if (gatt != null && writeChar != null && !isReady) markReady() }
     private val autoPick = Runnable { BedChooser.autoPick(found.keys.toList())?.let(::choose) }
 
-    fun setForeground(value: Boolean) {
+    override fun setForeground(value: Boolean) {
         foreground = value
         if (value) {
             handler.removeCallbacks(release)
@@ -92,7 +92,7 @@ class BleLink(
     }
 
     /** (Re)start whatever step is missing. Safe to call any time. */
-    fun start() {
+    override fun start() {
         handler.removeCallbacks(retry)
         if (!foreground) return
         val bt = adapter
@@ -106,21 +106,21 @@ class BleLink(
     }
 
     /** The user picked a bed from the scan list: it is advertising right now, so connect directly. */
-    fun choose(address: String) {
+    override fun choose(address: String) {
         val bt = adapter ?: return
         stopScan()
         prefs.address = address
         if (foreground && gatt == null) connect(bt.getRemoteDevice(address)) else start()
     }
 
-    fun forgetBed() {
+    override fun forgetBed() {
         closeGatt()
         onLinkLost()
         prefs.address = null
         start()
     }
 
-    fun onBluetoothOff() {
+    override fun onBluetoothOff() {
         val wasReady = isReady
         stopScan()
         closeGatt()
@@ -128,7 +128,7 @@ class BleLink(
         onState(LinkState.BLUETOOTH_OFF)
     }
 
-    fun shutdown() {
+    override fun shutdown() {
         foreground = false
         handler.removeCallbacksAndMessages(null)
         stopScan()

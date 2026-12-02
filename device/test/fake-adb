@@ -28,6 +28,7 @@ DESC_CMD = {
     "Masaje de pies más fuerte": "MASSAGE_FOOT_UP",
     "Modo de masaje siguiente": "MASSAGE_MODE_NEXT",
     "Parar todo": "STOP",
+    "Luz": "LIGHT",  # allowed; the recording has no light taps, so nothing is replayed for it
 }
 
 

@@ -3,14 +3,20 @@
 # (site/public, served by checks/preview as preview-bed on PREVIEW_PORT, default 8740).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-APK=app/build/outputs/apk/debug/app-debug.apk
-[[ -f $APK ]] || { echo "no APK at $APK: run checks/standard first" >&2; exit 1; }
+APK=app/build/outputs/apk/real/debug/app-real-debug.apk
+SIM=app/build/outputs/apk/sim/debug/app-sim-debug.apk
+SIM_TEST=app/build/outputs/apk/androidTest/sim/debug/app-sim-debug-androidTest.apk
+for f in "$APK" "$SIM" "$SIM_TEST"; do [[ -f $f ]] || { echo "no APK at $f: run checks/standard first" >&2; exit 1; }; done
 VC=$(git rev-list --count HEAD)
 mkdir -p site/public
 cp "$APK" site/public/bed-debug.apk
+cp "$SIM" site/public/bed-sim.apk
 sed "s/VERSION_PLACEHOLDER/0.1.$VC (versionCode $VC, $(date +%F))/" site/index.html > site/public/index.html
 cp "$APK" /mnt/shared/bed/bed-debug.apk
-cp device/a06-test.sh /mnt/shared/bed/a06-test.sh
+cp "$SIM" /mnt/shared/bed/bed-sim.apk
+cp "$SIM_TEST" /mnt/shared/bed/bed-sim-test.apk
+cp device/a06-test.sh device/a06-sim-test.sh device/a06-hold.sh /mnt/shared/bed/
+mkdir -p /mnt/shared/bed/lib && cp device/lib/* /mnt/shared/bed/lib/
 sha256sum site/public/bed-debug.apk | cut -c1-16
 echo "published versionCode $VC"
 # Start/restart the download page as a systemd --user service that outlives this session.

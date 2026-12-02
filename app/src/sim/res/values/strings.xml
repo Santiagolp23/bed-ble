@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Flavor "sim" only: overrides the launcher name so the simulated app is never mistaken for the real one. -->
+<resources>
+    <string name="app_name">Cama SIMULADO</string>
+</resources>

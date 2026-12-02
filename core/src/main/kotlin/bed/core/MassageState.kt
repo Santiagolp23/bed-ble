@@ -1,9 +1,10 @@
 package bed.core
 
 /**
- * What a massage key will most likely do, shown at once so the screen reacts on touch; the bed's
- * next reply confirms or corrects it. Rules from the capture (docs/captures/status-format.md).
- * Intensity steps of one are a guess (spec 004 A-15): the bed once went 1 -> 3.
+ * What a massage key will do, shown at once so the screen reacts on touch; the bed's next reply confirms it.
+ * Only what the capture proves is predicted: on/off and the timer cycle 10 -> 20 -> 30 -> off. Mode and
+ * intensity are NOT guessed (the bed has 4 modes and levels 0/1/3; guesses showed "Modo 5"): they keep the
+ * last value and the screen marks them pending until the bed answers (spec 006 AC-32).
  */
 object MassagePredict {
     private const val TEN_MIN = 599
@@ -19,13 +20,8 @@ object MassagePredict {
                 20 -> status.copy(remainingSec = THIRTY_MIN, timerMin = 30)
                 else -> allOff(status)
             }
-            BedCommand.MASSAGE_HEAD_UP -> (if (on) status else started(status)).copy(head = (status.head ?: 0) + 1)
-            BedCommand.MASSAGE_FOOT_UP -> (if (on) status else started(status)).copy(foot = (status.foot ?: 0) + 1)
-            BedCommand.MASSAGE_HEAD_DOWN -> status.copy(head = ((status.head ?: 0) - 1).coerceAtLeast(0))
-            BedCommand.MASSAGE_FOOT_DOWN -> status.copy(foot = ((status.foot ?: 0) - 1).coerceAtLeast(0))
-            // The mode range is unknown (the bed went 3 -> 4): step by one, never below 1 (spec 005 A-17).
-            BedCommand.MASSAGE_MODE_NEXT -> status.copy(mode = (status.mode ?: 1) + 1)
-            BedCommand.MASSAGE_MODE_PREV -> status.copy(mode = ((status.mode ?: 1) - 1).coerceAtLeast(1))
+            // From off, HEAD+/FOOT+ start massage at 10 min (capture); the level itself is not guessed.
+            BedCommand.MASSAGE_HEAD_UP, BedCommand.MASSAGE_FOOT_UP -> if (on) status else started(status)
             else -> status
         }
     }
@@ -60,16 +56,17 @@ class MassageState(
         private set
 
     /** The key whose result the screen is waiting for (shown as pending), or null. */
-    val pending: BedCommand? get() = TODO()
+    var pending: BedCommand? = null
+        private set
 
     private val createdAt = clock()
     private var lastReplyAt: Long? = null
     private var keyAt: Long? = null // a prediction is waiting for its confirmation
     private var queriedAfterKey = false
 
-    fun onKey(cmd: BedCommand) = predict(MassagePredict.after(status, cmd))
+    fun onKey(cmd: BedCommand) = predict(MassagePredict.after(status, cmd), cmd)
 
-    fun onAllOff() = predict(MassagePredict.allOff(status))
+    fun onAllOff() = predict(MassagePredict.allOff(status), null)
 
     fun onQuerySent() {
         if (keyAt != null) queriedAfterKey = true
@@ -83,7 +80,7 @@ class MassageState(
         if (pendingSince != null && !queriedAfterKey && now - pendingSince <= pendingMaxMs) return
         keyAt = null
         queriedAfterKey = false
-        show(reply, Source.BED)
+        show(reply, Source.BED, pendingKey = null)
     }
 
     /** Re-evaluate staleness; call it on every poll tick. */
@@ -92,16 +89,18 @@ class MassageState(
         if (clock() - since > staleMs && source != Source.STALE) show(status, Source.STALE)
     }
 
-    private fun predict(next: MassageStatus) {
+    private fun predict(next: MassageStatus, key: BedCommand?) {
         keyAt = clock()
         queriedAfterKey = false
-        if (next.on != null) show(next, Source.PREDICTED) // from unknown there is nothing to predict
+        // From unknown there is nothing to predict; the key is still pending.
+        show(next, if (next.on != null) Source.PREDICTED else source, pendingKey = key)
     }
 
-    private fun show(next: MassageStatus, src: Source) {
-        val changed = next != status || src != source
+    private fun show(next: MassageStatus, src: Source, pendingKey: BedCommand? = pending) {
+        val changed = next != status || src != source || pendingKey != pending
         status = next
         source = src
+        pending = pendingKey
         if (changed) onChange(next, src)
     }
 }
