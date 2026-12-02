@@ -5,7 +5,7 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
 
 ## Where things are
 - `core/` pure Kotlin/JVM, no Android: `BedCommand` (the one command table), `BedController` (hold/one-shot
-  timing, STOP rules, pre-emption, 30 s cap), `ScanPacer` (scan spacing). All safety logic lives here, tested
+  timing, STOP rules, pre-emption, 60 s cap), `ScanPacer` (scan spacing). All safety logic lives here, tested
   with a fake clock in `core/src/test`.
 - `app/` Android: `ble/BleLink.kt` (scan, GATT, write-without-response; one thread), `BedViewModel.kt`
   (posts every call to that thread), `MainActivity.kt` (STOP on pause/focus loss, release link on stop),

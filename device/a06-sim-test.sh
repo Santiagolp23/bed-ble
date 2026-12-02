@@ -9,8 +9,9 @@
 #     dev.santi.bed.sim.MassageTest  1 min    mode wrap, levels, timer cycle (B2)
 #     dev.santi.bed.sim.CancelTest   20 s     slide-off, app leaves the screen mid-hold
 #     dev.santi.bed.sim.ScreenTest   15 s     fit on the A06, no split words
-#     dev.santi.bed.sim.HoldTest     5 min    1/5/15 s holds on every motor key + one 35 s cap (B1)
-#   Everything: about 8 minutes.
+#     dev.santi.bed.sim.PositionTest 15 s     head position rises on screen during a 5 s hold
+#     dev.santi.bed.sim.HoldTest     5.5 min  1/5/15 s holds on every motor key + one 65 s hold (60 s cap)
+#   Everything: about 9 minutes. Animations are turned off during the run and restored after.
 #
 # Records the screen (3-minute segments, adb screenrecord's limit) and pulls videos, logcat, the raw
 # instrumentation output and a JUnit XML into /d/exchange/bed/device-proof/<version>-sim/<date-time>[-<classes>]/.
@@ -54,13 +55,20 @@ echo "== version $VERSION, proof in $OUT"
 echo "screen_off_timeout: $(sh_ settings get system screen_off_timeout) ms" | tee "$OUT/phone.txt"
 sh_ getprop ro.product.model >> "$OUT/phone.txt"
 
+# Animations off for the run (standard for device tests): in v0.1.47 taps injected while a window was still
+# animating in were lost. The phone's own values are restored at the end.
+ANIM_KEYS=(window_animation_scale transition_animation_scale animator_duration_scale)
+declare -A ANIM_WAS
+for k in "${ANIM_KEYS[@]}"; do ANIM_WAS[$k]=$(sh_ settings get global "$k"); sh_ settings put global "$k" 0; done
+restore_anim() { for k in "${ANIM_KEYS[@]}"; do v=${ANIM_WAS[$k]}; [[ $v == null || -z $v ]] && v=1; sh_ settings put global "$k" "$v"; done; }
+
 adb logcat -c
 adb logcat -v epoch -s BedSim:I BedUi:I BedNotify:I TestRunner:I > "$OUT/logcat.txt" 2>/dev/null &
 LOGCAT_PID=$!
 # Screen recording in 3-minute segments until the suite ends.
 ( n=0; while :; do n=$((n + 1)); sh_ screenrecord --time-limit 180 "/sdcard/bed-sim-$n.mp4" >/dev/null 2>&1 || break; done ) &
 REC_PID=$!
-cleanup() { kill "$LOGCAT_PID" "$REC_PID" 2>/dev/null; sh_ pkill -INT screenrecord >/dev/null 2>&1; }
+cleanup() { kill "$LOGCAT_PID" "$REC_PID" 2>/dev/null; sh_ pkill -INT screenrecord >/dev/null 2>&1; restore_anim; }
 trap cleanup EXIT
 
 echo "== running the on-device suite (${CLASS:-all classes, about 8 minutes})"
@@ -76,7 +84,7 @@ for f in $(sh_ ls /sdcard/ | grep '^bed-sim-[0-9]*\.mp4$'); do adb pull "/sdcard
   echo "version: $VERSION"
   awk -v xml="$OUT/junit.xml" -f "$here/lib/instrument-report.awk" "$OUT/instrument-raw.txt"
   if grep -q 'started: hold\[' "$OUT/logcat.txt"; then
-    echo "holds as the simulated bed saw them (span should match the hold; 35 s stops at 29.7 s):"
+    echo "holds as the simulated bed saw them (span should match the hold; 65 s stops at 59.7 s):"
     awk -f "$here/lib/hold-report.awk" "$OUT/logcat.txt"
   fi
 } | tee "$OUT/summary.txt"

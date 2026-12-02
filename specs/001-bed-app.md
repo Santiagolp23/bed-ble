@@ -103,7 +103,7 @@ All in `app/src/main/res/values/strings.xml`, mirrored in `COPY.md` (a fast chec
 - [ ] Q1 (not blocking): does STOP halt a running preset? The codes say re-sending the preset does. Phone test.
 
 ## 7a. Assumptions
-- ✅ A-1: timing 300 / 200 / 105 ms and the 30 s cap come from the owner's request and the codes file.
+- ✅ A-1: timing 300 / 200 / 105 ms and the cap come from the owner's request and the codes file (cap 30 s, changed to 60 s by the owner in spec 009).
 - ✏️ A-2: the STOP button sends only the STOP frame (it does not re-send a running preset).
 - ✏️ A-3: pre-emption sends STOP immediately, then the new frame.
 - ✏️ A-4: busy vs out of range: if the saved bed isn't seen advertising within 6 s we show one combined message;

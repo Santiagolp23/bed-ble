@@ -19,7 +19,7 @@
     <string name="msg_no_permission">La app necesita el permiso \"Dispositivos cercanos\" para hablar con la cama.</string>
     <string name="msg_choose">Toca tu cama en la lista. Su nombre empieza por \"Smartbed\".</string>
     <string name="msg_none_found">Todavía no aparece ninguna cama. Acércate y revisa que esté enchufada.</string>
-    <string name="msg_cap">Se detuvo sola: máximo 30 segundos seguidos.</string>
+    <string name="msg_cap">Se detuvo sola: máximo 60 segundos seguidos.</string>
     <string name="msg_send_failed">No se pudo enviar la orden. Se detuvo todo.</string>
 
     <string name="action_enable_bt">Encender Bluetooth</string>

@@ -21,6 +21,33 @@ class SystemTouch(private val rule: SimRule) {
         private set
     private val pointers = linkedMapOf<Int, Pair<Float, Float>>() // pointer id -> screen position
 
+    /** Bounds of the node tagged [tag] in screen pixels: left, top, right, bottom. */
+    fun bounds(tag: String): FloatArray {
+        val b = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInWindow
+        val loc = IntArray(2).also { rule.activity.window.decorView.getLocationOnScreen(it) }
+        return floatArrayOf(loc[0] + b.left, loc[1] + b.top, loc[0] + b.right, loc[1] + b.bottom)
+    }
+
+    /**
+     * Swipes with the system's own `input swipe` (the hub showed the system accepts it; v0.1.45/47 injected moves
+     * were refused). Blocks for about [ms]. Returns the fraction of the path at which it leaves [fromTag]'s bounds.
+     */
+    fun shellSwipe(fromTag: String, toTag: String, ms: Long): Double {
+        val (x1, y1) = center(fromTag)
+        val (x2, y2) = center(toTag)
+        val b = bounds(fromTag)
+        var exit = 1.0
+        for (i in 0..1000) {
+            val f = i / 1000.0
+            val x = x1 + (x2 - x1) * f
+            val y = y1 + (y2 - y1) * f
+            if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) { exit = f; break }
+        }
+        androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            .executeShellCommand("input swipe ${x1.toInt()} ${y1.toInt()} ${x2.toInt()} ${y2.toInt()} $ms")
+        return exit
+    }
+
     /** Center of the node tagged [tag], in screen pixels. */
     fun center(tag: String): Pair<Float, Float> {
         val b = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInWindow
@@ -38,14 +65,7 @@ class SystemTouch(private val rule: SimRule) {
         inject(action)
     }
 
-    /**
-     * Slides pointer [id] onto the center of the node tagged [tag]. Stays on screen: v0.1.45 moved 1500 px down
-     * from Subir cabeza, off the A06's 1600 px screen, and the system refused the event.
-     */
-    fun moveTo(tag: String, id: Int = 0) {
-        pointers[id] = center(tag)
-        inject(MotionEvent.ACTION_MOVE)
-    }
+
 
     fun up(id: Int = 0) {
         val action = if (pointers.size == 1) MotionEvent.ACTION_UP else MotionEvent.ACTION_POINTER_UP or (pointers.keys.indexOf(id) shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)

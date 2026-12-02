@@ -11,6 +11,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /** AC-34: a hold also ends (STOP at once) when the finger slides off or the app leaves the screen. */
 class CancelTest {
@@ -22,18 +23,24 @@ class CancelTest {
         rule.resetBed()
     }
 
+    /**
+     * The system's own swipe from Subir cabeza to Memoria over 2 s. The finger crosses the key's edge at a known
+     * fraction of the path; the first HEAD_UP frame marks the touch-down (the app sends it within a few ms).
+     * STOP must come within 250 ms of the crossing (the swipe's own events are ~10-20 ms apart).
+     */
     @Test
     fun `AC-34 sliding off a held key stops at once`() {
         val touch = SystemTouch(rule)
-        touch.down("key_HEAD_UP")
-        touch.keep(1_500)
-        val t = now()
-        touch.moveTo("key_MEMORY") // off the key, still on screen
-        touch.keep(500)
-        touch.up()
-        val stop = framesBetween(t, t + 500).firstOrNull { it.name == "STOP" }
-        assertTrue(stop != null && stop.t - t < 200, "no STOP within 200 ms of sliding off")
-        assertTrue(framesBetween(t + 200, t + 500).none { it.name == "HEAD_UP" }, "HEAD_UP kept coming after slide-off")
+        val start = now()
+        val exit = touch.shellSwipe("key_HEAD_UP", "key_MEMORY", 2_000)
+        Thread.sleep(500)
+        val frames = framesBetween(start, now())
+        val down = frames.firstOrNull { it.name == "HEAD_UP" }?.t ?: fail("no HEAD_UP frame: the swipe never pressed the key")
+        val crossing = down + (exit * 2_000).toLong()
+        val stop = frames.firstOrNull { it.name == "STOP" && it.t > down }
+        assertTrue(stop != null, "no STOP after sliding off")
+        assertTrue(stop.t - crossing < 250, "STOP ${stop.t - crossing} ms after the finger left the key")
+        assertTrue(frames.none { it.name == "HEAD_UP" && it.t > stop.t }, "HEAD_UP kept coming after the STOP")
     }
 
     /**

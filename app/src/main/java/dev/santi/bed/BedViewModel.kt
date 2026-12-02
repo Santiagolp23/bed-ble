@@ -15,6 +15,8 @@ import bed.core.BedCommand
 import bed.core.BedController
 import bed.core.ControllerEvent
 import bed.core.Frames
+import bed.core.HoldQueries
+import bed.core.Kind
 import bed.core.MassageModel
 import bed.core.MassageState
 import bed.core.NotifyLog
@@ -99,7 +101,11 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
         ),
     )
     private val tx = TrackingSink(link)
-    private val controller: BedController = BedController(tx, scheduler, listener = ::onEvent)
+    private val controller: BedController =
+        BedController(tx, scheduler, onMotorFrame = { holdQueries.onMotorFrame() }, listener = ::onEvent)
+
+    /** Positions keep updating during a hold: one query a second, between motor frames (spec 009). */
+    private val holdQueries = HoldQueries(scheduler, holding = { controller.active?.kind == Kind.MOTOR }, sendQuery = ::sendQuery)
     private val massage = MassageModel()
     private var shown = newMassageState()
     private val poller = StatusPoller(scheduler, busy = { controller.busy }, sendQuery = ::sendQuery)
@@ -158,9 +164,15 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
     private fun onNotify(bytes: ByteArray) {
         val hex = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
         val decoded = StatusDecoder.decode(bytes)
-        val summary = if (decoded == MassageStatus.UNKNOWN) null else decoded.summary()
+        val positions = StatusDecoder.positions(bytes)
+        val summary = if (decoded == MassageStatus.UNKNOWN) null else decoded.summary() +
+            (positions?.let { " hpos=${it.head} fpos=${it.foot}" } ?: "")
         Log.i(NOTIFY_TAG, NotifyLog.line(hex, tx.lastKey, tx.msSinceKey, summary))
         shown.onReply(decoded)
+        if (positions != null && positions != _ui.value.positions) {
+            Log.i(UI_TAG, "pos head=${positions.head} foot=${positions.foot}")
+            _ui.update { it.copy(positions = positions) }
+        }
     }
 
     /** Called by [MassageState] whenever what the screen shows changes; logged as BedUi for latency checks. */

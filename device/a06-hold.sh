@@ -66,7 +66,7 @@ tr -d '\r' < "$OUT/logcat.txt" | sed -E 's/ I (Bed[A-Za-z]+) *: / I \1: /' |
     END {
       printf "\n%s frames: %d, max gap %d ms, last at %d ms; hold was %d ms\n", key, n, maxgap, lastkey, hold_ms
       if (stop) printf "first STOP at %d ms (%+d ms vs release)\n", stop, stop - hold_ms
-      ok = (n > 0 && maxgap < 450 && lastkey > hold_ms - 450 && (!stop || stop > hold_ms - 100 || hold_ms > 30000))
+      ok = (n > 0 && maxgap < 450 && lastkey > hold_ms - 450 && (!stop || stop > hold_ms - 100 || hold_ms > 60000))
       print (ok ? "VERDICT: held all the way" : "VERDICT: the hold broke (see the gap / early STOP above)")
     }'
 echo "(raw log: $OUT/logcat.txt)"

@@ -7,8 +7,8 @@ package bed.core
  *
  * - Motors (0..100, [FULL_TRAVEL_MS] end to end) move only while their frames keep arriving; they stop
  *   [DEADMAN_MS] after the last frame, or at once on STOP ("no key pressed").
- * - Presets travel to a target; the same preset again or a motor frame stops them; STOP does not (the official
- *   app sends STOP 105 ms after every preset and presets keep going; spec 006 A-21, Q1).
+ * - Presets travel to a target; any key press stops them (PARAR's massage-off key stopped a preset half-way on
+ *   the real bed, Q1); a plain STOP does not (the official app sends STOP 105 ms after every preset).
  * - Massage: the state machine seen in the capture; replies to `00b0` after [replyLatencyMs].
  * Thread-safe (synchronized): the app drives it on the BLE thread, on-device tests read it from theirs.
  * Positions are computed up to the moment they are read.
@@ -79,6 +79,8 @@ class FakeBed(
         val now = scheduler.now()
         received += Frame(now, name, hex)
         advance(now)
+        // Any key press stops a moving preset; a plain STOP ("no key") and status queries do not (real bed, Q1).
+        if (hex != Frames.STATUS_QUERY && cmd != BedCommand.STOP && cmd !in PRESET_TARGETS) preset = null
         when {
             cmd != null -> apply(cmd, now)
             hex == Frames.ALL_MASSAGE_OFF -> massageOff()
@@ -211,8 +213,14 @@ class FakeBed(
         0xa5.toByte(), 0x0b, 0x0e, 0x00,
         (left shr 8).toByte(), (left and 0xff).toByte(),
         mode.toByte(), headLevel.toByte(), footLevel.toByte(),
-        0x00, 0x00, 0x00, 0x0c, 0x00, 0x00, 0x00, 0x00,
+        (rawHead() shr 8).toByte(), (rawHead() and 0xff).toByte(), (rawFoot() shr 8).toByte(), (rawFoot() and 0xff).toByte(),
+        0x00, 0x00, 0x00, 0x00,
     )
+
+    // Real units: flat = head 0, foot 12; Zero-G half-way = 119/118 (hub). The maximum is unknown, so the sim maps
+    // its 0..100 to 0..RAW_SPAN (spec 009 A-26, an assumption).
+    private fun rawHead() = Math.round(pos.getValue(Motor.HEAD) * RAW_SPAN / 100).toInt()
+    private fun rawFoot() = FOOT_FLAT + Math.round(pos.getValue(Motor.FOOT) * RAW_SPAN / 100).toInt()
 
     private fun state() = "head=%.1f foot=%.1f tilt=%.1f preset=%s massage left=%d mode=%d h=%d f=%d light=%s".format(
         head, foot, tilt, preset?.name ?: "-", left, mode, headLevel, footLevel, light,
@@ -228,6 +236,8 @@ class FakeBed(
         private const val TEN_MIN = 599
         private const val TWENTY_MIN = 1199
         private const val THIRTY_MIN = 1799
+        private const val RAW_SPAN = 240.0
+        private const val FOOT_FLAT = 12
         private const val MODES = 4 // owner, v0.1.34: 4 modes, wraps 4 -> 1
         private val LEVELS = listOf(0, 1, 3) // seen on the bed (spec 006 A-19)
 

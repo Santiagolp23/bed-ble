@@ -77,7 +77,7 @@
 - ✅ A-18: modes 1..4 wrap (owner, v0.1.34).
 - ✏️ A-19: intensity levels are 0, 1, 3 (seen on the bed); the sim uses them.
 - ✏️ A-20: motor full travel ~25 s; preset targets and memory position are made up for the sim.
-- ✏️ A-21: STOP does not stop presets (AC-30), from the official app's frame sequence.
+- ✏️ A-21: STOP does not stop presets (AC-30), from the official app's frame sequence. (Refined in spec 009 with real-bed evidence: a plain STOP does not, any key press does; Q1 answered.)
 
 ## 8. Owner test
 1. Hub runs `device/a06-sim-test.sh` on the A06: RESULT PASS, video in device-proof.

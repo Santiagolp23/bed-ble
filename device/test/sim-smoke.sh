@@ -32,4 +32,6 @@ mkdir -p "$T/two"; for c in dev.santi.bed.sim.KeysTest dev.santi.bed.sim.HoldTes
   FAKE_DIR="$T/two" ADB="$PWD/device/test/fake-adb-sim" OUT_ROOT="$T/two/out" bash device/a06-sim-test.sh --class "$c" "$T/sim.apk" "$T/sim-test.apk" >/dev/null 2>&1; done
 if [[ $(ls -d "$T"/two/out/0.1.40-sim/*/ | wc -l) == 2 && -d $(ls -d "$T"/two/out/0.1.40-sim/*-KeysTest/ | head -1) ]]; then echo "  ok   each run gets its own folder"
 else echo "  FAIL runs share a folder: $(ls "$T"/two/out/0.1.40-sim/)"; FAILED=1; fi
+if grep -q 'window_animation_scale 0' "$T/pass/settings.log" && grep -q 'window_animation_scale 1.0' "$T/pass/settings.log"; then
+  echo "  ok   animations off during the run, restored after"; else echo "  FAIL animation settings: $(cat "$T/pass/settings.log")"; FAILED=1; fi
 exit $FAILED

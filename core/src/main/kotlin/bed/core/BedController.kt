@@ -13,7 +13,7 @@ data class Timing(
     val repeatMs: Long = 300,
     val releaseStopMs: Long = 200,
     val oneshotStopMs: Long = 105,
-    val maxHoldMs: Long = 30_000,
+    val maxHoldMs: Long = 60_000, // owner decision 2026-12-01 (spec 009); was 30 s
 )
 
 sealed interface ControllerEvent {
@@ -106,6 +106,7 @@ class BedController(
 
     private fun motorTick(cmd: BedCommand) {
         if (!send(cmd)) return
+        onMotorFrame(cmd)
         framesSent++
         val next = pressedAt + framesSent * timing.repeatMs
         if (next - pressedAt < timing.maxHoldMs) later(next - scheduler.now()) { motorTick(cmd) }

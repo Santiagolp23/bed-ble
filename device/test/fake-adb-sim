@@ -55,6 +55,10 @@ elif cmd.startswith("dumpsys package"):
     print("    versionName=0.1.40-sim\r")
 elif cmd.startswith("pm path"):
     print("package:/data/app/dev.santi.bed.sim/base.apk\r")
+elif cmd.startswith("settings get global"):
+    print("1.0\r")
+elif cmd.startswith("settings put"):
+    open(os.path.join(D, "settings.log"), "a").write(cmd + "\n")
 elif cmd.startswith("settings get"):
     print("30000\r")
 elif cmd.startswith("getprop"):
