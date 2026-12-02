@@ -9,7 +9,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** AC-12: status queries every 2 s and 300 ms after a massage command, never while the controller is busy. */
+/**
+ * AC-12: status queries every 2 s and once shortly after a massage command, never while the controller is busy.
+ * AC-23 (spec 004): the after-command query now defaults to 150 ms (was 300).
+ */
 class StatusPollerTest {
     private lateinit var sched: FakeScheduler
     private var busy = false
@@ -47,7 +50,8 @@ class StatusPollerTest {
     }
 
     @Test
-    fun `AC-12 one query 300 ms after a massage command`() {
+    fun `AC-12 one query afterCmdMs after a massage command`() {
+        poller = StatusPoller(sched, busy = { busy }, sendQuery = { queries += sched.now() }, afterCmdMs = 300)
         sched.advanceTo(100)
         poller.start()
         sched.advanceTo(500)
@@ -170,7 +174,51 @@ class StatusPollerTest {
         p.afterMassageCommand()
         rig.sched.advanceTo(9000)
         assertTrue(sent.none { it.second }, "query while busy: $sent")
-        assertTrue(sent.any { it.first == 5300L }, "after-command query at 5300: $sent")
+        assertTrue(sent.any { it.first == 5150L }, "after-command query at 5150 (AC-23): $sent")
         assertTrue(sent.none { it.first < 4700 }, "nothing during the hold: $sent")
+    }
+
+    @Test
+    fun `AC-23 one query 150 ms after a massage command by default`() {
+        sched.advanceTo(100)
+        poller.start()
+        sched.advanceTo(500)
+        val before = queries.toList()
+        poller.afterMassageCommand()
+        sched.advanceTo(649)
+        assertEquals(before, queries.toList(), "nothing before +150 ms")
+        sched.advanceTo(1900)
+        assertEquals(before + 650L, queries.toList(), "exactly one extra query at +150 ms")
+    }
+
+    @Test
+    fun `AC-23 the periodic query stays every 2000 ms`() {
+        poller.start()
+        sched.advanceTo(9_999)
+        assertEquals(listOf(2000L, 4000L, 6000L, 8000L), queries.toList())
+    }
+
+    @Test
+    fun `AC-23 the 150 ms query is skipped while busy, as in AC-12`() {
+        poller.start()
+        sched.advanceTo(500)
+        busy = true
+        poller.afterMassageCommand()
+        sched.advanceTo(700)
+        busy = false
+        sched.advanceTo(1999)
+        assertTrue(queries.isEmpty(), "queries: $queries")
+        assertFalse(busyAtQuery.any { it })
+    }
+
+    @Test
+    fun `AC-23 back-to-back massage keys give one query 150 ms after the last`() {
+        poller.start()
+        sched.advanceTo(300)
+        poller.afterMassageCommand()
+        sched.advanceTo(400)
+        poller.afterMassageCommand()
+        sched.advanceTo(1999)
+        assertEquals(listOf(550L), queries.toList())
     }
 }

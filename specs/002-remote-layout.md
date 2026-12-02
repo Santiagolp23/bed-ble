@@ -95,9 +95,9 @@ In `strings.xml`, mirrored in `COPY.md`.
 
 ## 7a. Assumptions
 - ✅ A-7: STOP `05020000000000` does not stop massage; massage is a toggle `05020000010000` (owner's finding).
-- ✏️ A-8: `05020200000000` turns all massage off and never on (ha-adjustable-bed CB24 "all massage off", confirmed
+- ✅ A-8 (confirmed on the bed by the hub, 2026-12-01): `05020200000000` turns all massage off and never on (ha-adjustable-bed CB24 "all massage off", confirmed
   by Lucid L600/Amada owners, not yet on this box). Hub verifies first.
-- ✏️ A-9: the status reply follows ha-adjustable-bed's legacy CB layout (10/16/23 bytes); used only for the
+- ✏️ A-9 (replaced by the real format in spec 004, never tested): the status reply follows ha-adjustable-bed's legacy CB layout (10/16/23 bytes); used only for the
   logged "candidate" text, never for the UI.
 - ✏️ A-10: status queries are skipped while a motor or one-shot is active, so they cannot disturb a hold.
 - ✏️ A-11: the remote's HEAD/FOOT/MODE keys map to the app's +/− and next/prev codes (split keys in the UI).

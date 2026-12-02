@@ -27,3 +27,13 @@
 - PararPolicy.sendMassageOff still takes a `model` parameter it never uses. It is harmless, but someone could later read it as a signal to use.
 - checks/review: NOREVIEW now leaves out /src/test/ paths, so Kotlin tests no longer reach the reviewer. That is a process change, not a code defect.
 - BleLink.closeGatt now removes readyFallback, which fixes the round-1 note about a stale fallback marking a later connection ready.
+
+## 2026-12-01 iter/004-live-status round 1
+- MassageState.kt:56 openQueries only shrinks when a reply arrives, so if replies go missing it keeps growing for the whole connection (it is reset on reconnect).
+- BedViewModel.kt:128 the BedUi log line is printed for every MassageState change, including the PREDICTED one; the device test uses the first 'state' line after a tap as tap->screen, which is the intent, but it does not prove the bed confirmed it (TAP_BED covers that).
+
+## 2026-12-01 iter/004-live-status round 2
+- The AC-22 blocker in MassageState.kt is fixed. Replies are no longer paired with queries by count: after a key, the first reply that arrives once a query has gone out after that key replaces the prediction. A lost reply or a doubled reply can no longer throw off the matching.
+- The fix also rewrites the AC-22 text in specs/004-live-status.md. The owner should know the acceptance criterion itself changed, not just the code.
+- There is a remaining timing gap. Suppose a query is in flight when a key is pressed, and its reply arrives after the 150 ms follow-up query (for example, when that query is sent late because the link is busy). That reply would now be accepted and the screen would briefly flicker back to the old state. This relies on replies arriving within about 130 ms; it is not a blocker.
+- The new review-notes.md entry for MassageState.kt:56 (openQueries keeps growing) is out of date: this fix removed openQueries.

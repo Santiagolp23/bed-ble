@@ -80,7 +80,7 @@ class BedScreenTest {
         show(UiState(link = LinkState.NOT_FOUND))
         rule.waitForIdle()
         val bmp = rule.activity.window.decorView.drawToBitmap()
-        val labels = listOf(R.string.section_positions, R.string.col_head, R.string.massage_source_app, R.string.msg_not_found)
+        val labels = listOf(R.string.section_positions, R.string.col_head, R.string.section_massage, R.string.msg_not_found)
         // The label itself: the topmost match (a disabled key may reuse the word, dimmed on purpose).
         val nodes = labels.map { id -> id to rule.onAllNodesWithText(str(id)).fetchSemanticsNodes().minBy { it.boundsInWindow.top } }
         for ((id, node) in nodes) {

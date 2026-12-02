@@ -36,5 +36,6 @@ if [[ $STACK == *android* ]]; then
   echo "mutation: no Kotlin mutation tool in this kit yet, skipped"
   step "gradle: assembleDebug + lint + unit tests" "$ROOT/checks/lib/gradle.sh" assembleDebug lintDebug :core:test testDebugUnitTest
   step "apk: permissions are exactly the allowed ones" "$ROOT/checks/lib/apk-permissions.sh"
+  step "device test script vs fake adb" "$ROOT/device/test/smoke.sh"
 fi
 finish standard

@@ -92,7 +92,12 @@ private fun Content(ui: UiState, vm: BedActions) {
             PositionsPanel(ui, connected, vm)
             MassagePanel(ui, connected, vm)
         }
-        StopButton(stringResource(R.string.btn_stop), onStop = vm::stopAll, Modifier.fillMaxWidth().testTag("key_STOP_ALL"))
+        StopButton(
+            stringResource(R.string.btn_stop),
+            onStop = vm::stopAll,
+            Modifier.fillMaxWidth().testTag("key_STOP_ALL"),
+            description = stringResource(R.string.desc_stop),
+        )
     }
 }
 

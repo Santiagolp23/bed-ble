@@ -21,6 +21,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bed.core.BedCommand
+import bed.core.MassageStatus
+import bed.core.StatusDecoder
 import dev.santi.bed.BedActions
 import dev.santi.bed.R
 import dev.santi.bed.UiState
@@ -131,13 +133,14 @@ private fun RowScope.Preset(
 }
 
 /**
- * The remote's MASSAGE block: timer LEDs, HEAD / TIMER / FOOT, ON/OFF and MODE.
- * LEDs and the ON/OFF glow come from [UiState.massage]; when that is only the app's own record
- * (the bed's replies aren't decoded yet), a note says so.
+ * The remote's MASSAGE block: timer lights, Cabeza / Temporizador / Pies, Encender/apagar and Modo.
+ * Everything comes from [UiState.massage]: the bed's last report, or the instant prediction after a
+ * key that the bed's next reply confirms. Massage keys act on touch down.
  */
 @Composable
 fun MassagePanel(ui: UiState, enabled: Boolean, vm: BedActions) {
     val status = ui.massage.status
+    val on = status.on == true
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { SectionTitle(R.string.section_massage) }
@@ -146,33 +149,20 @@ fun MassagePanel(ui: UiState, enabled: Boolean, vm: BedActions) {
             }
         }
         KeyRow {
-            SplitKey(
-                stringResource(R.string.massage_head), "−", "+", enabled,
-                onMinus = { vm.press(BedCommand.MASSAGE_HEAD_DOWN) }, onPlus = { vm.press(BedCommand.MASSAGE_HEAD_UP) },
-                minusTag = keyTag(BedCommand.MASSAGE_HEAD_DOWN), plusTag = keyTag(BedCommand.MASSAGE_HEAD_UP),
-                modifier = Modifier.weight(1f).height(52.dp),
-                minusDescription = stringResource(R.string.desc_massage_head_down),
-                plusDescription = stringResource(R.string.desc_massage_head_up),
-            )
-            TapKey(enabled, { vm.press(BedCommand.MASSAGE_TIMER) }, Modifier.weight(1.15f).height(52.dp).testTag(keyTag(BedCommand.MASSAGE_TIMER)), description = stringResource(R.string.desc_massage_timer)) {
-                KeyText(stringResource(R.string.massage_timer), it, 12, bold = true)
-            }
-            SplitKey(
-                stringResource(R.string.massage_foot), "−", "+", enabled,
-                onMinus = { vm.press(BedCommand.MASSAGE_FOOT_DOWN) }, onPlus = { vm.press(BedCommand.MASSAGE_FOOT_UP) },
-                minusTag = keyTag(BedCommand.MASSAGE_FOOT_DOWN), plusTag = keyTag(BedCommand.MASSAGE_FOOT_UP),
-                modifier = Modifier.weight(1f).height(52.dp),
-                minusDescription = stringResource(R.string.desc_massage_foot_down),
-                plusDescription = stringResource(R.string.desc_massage_foot_up),
-            )
+            LevelKey(R.string.massage_head, status.head, "level_head", BedCommand.MASSAGE_HEAD_DOWN, BedCommand.MASSAGE_HEAD_UP,
+                R.string.desc_massage_head_down, R.string.desc_massage_head_up, enabled, vm, Modifier.weight(1f))
+            TimerKey(status, enabled, vm, Modifier.weight(1.15f))
+            LevelKey(R.string.massage_foot, status.foot, "level_foot", BedCommand.MASSAGE_FOOT_DOWN, BedCommand.MASSAGE_FOOT_UP,
+                R.string.desc_massage_foot_down, R.string.desc_massage_foot_up, enabled, vm, Modifier.weight(1f))
         }
         KeyRow {
             TapKey(
                 enabled, { vm.press(BedCommand.MASSAGE_TOGGLE) },
-                Modifier.weight(1.4f).height(52.dp).testTag(keyTag(BedCommand.MASSAGE_TOGGLE)),
-                lit = status.on == true,
+                Modifier.weight(1.4f).height(56.dp).testTag(keyTag(BedCommand.MASSAGE_TOGGLE)),
+                lit = on,
                 description = stringResource(R.string.desc_massage_toggle),
                 state = stringResource(onOffState(status.on)),
+                fireOnDown = true,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     KeyText(stringResource(R.string.massage_onoff), it, 14, bold = true)
@@ -183,16 +173,78 @@ fun MassagePanel(ui: UiState, enabled: Boolean, vm: BedActions) {
                 stringResource(R.string.massage_mode), "◀", "▶", enabled,
                 onMinus = { vm.press(BedCommand.MASSAGE_MODE_PREV) }, onPlus = { vm.press(BedCommand.MASSAGE_MODE_NEXT) },
                 minusTag = keyTag(BedCommand.MASSAGE_MODE_PREV), plusTag = keyTag(BedCommand.MASSAGE_MODE_NEXT),
-                modifier = Modifier.weight(1.6f).height(52.dp),
+                modifier = Modifier.weight(1.6f).height(56.dp),
                 minusDescription = stringResource(R.string.desc_massage_mode_prev),
                 plusDescription = stringResource(R.string.desc_massage_mode_next),
+                detail = status.mode?.let { stringResource(R.string.massage_mode_level, it) },
+                detailTag = "level_mode",
+                lit = on,
+                fireOnDown = true,
             )
         }
-        Text(
-            stringResource(if (ui.massage.fromBed) R.string.massage_source_bed else R.string.massage_source_app),
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag("massage_source_note"),
-        )
+        if (ui.massage.stale) {
+            Text(
+                stringResource(R.string.massage_no_reply),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("massage_source_note"),
+            )
+        }
+    }
+}
+
+/** Cabeza / Pies: −/+ with the level the bed reports; lit while that part massages (level > 0). */
+@Composable
+private fun LevelKey(
+    label: Int,
+    level: Int?,
+    tag: String,
+    down: BedCommand,
+    up: BedCommand,
+    downDesc: Int,
+    upDesc: Int,
+    enabled: Boolean,
+    vm: BedActions,
+    modifier: Modifier,
+) {
+    SplitKey(
+        stringResource(label), "−", "+", enabled,
+        onMinus = { vm.press(down) }, onPlus = { vm.press(up) },
+        minusTag = keyTag(down), plusTag = keyTag(up),
+        modifier = modifier.height(56.dp),
+        minusDescription = stringResource(downDesc),
+        plusDescription = stringResource(upDesc),
+        detail = level?.let { stringResource(R.string.massage_level, it) },
+        detailTag = tag,
+        lit = (level ?: 0) > 0,
+        fireOnDown = true,
+    )
+}
+
+/**
+ * Temporizador: shows the minutes left. The bed cycles 10 -> 20 -> 30 -> off, so at 30 the key says
+ * the next tap turns massage off.
+ */
+@Composable
+private fun TimerKey(status: MassageStatus, enabled: Boolean, vm: BedActions, modifier: Modifier) {
+    val left = status.remainingSec?.takeIf { status.on == true && it > 0 }
+    TapKey(
+        enabled, { vm.press(BedCommand.MASSAGE_TIMER) },
+        modifier.height(56.dp).testTag(keyTag(BedCommand.MASSAGE_TIMER)),
+        lit = left != null,
+        description = stringResource(R.string.desc_massage_timer),
+        fireOnDown = true,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            KeyText(stringResource(R.string.massage_timer), it, 12, bold = true)
+            if (left != null) {
+                Text(
+                    stringResource(R.string.massage_left, StatusDecoder.minutesLeft(left)),
+                    color = it, fontSize = 11.sp, maxLines = 1, softWrap = false,
+                    modifier = Modifier.testTag("massage_timer_left"),
+                )
+                if (status.timerMin == 30) Text(stringResource(R.string.massage_timer_next_off), color = it, fontSize = 10.sp, maxLines = 1, softWrap = false)
+            }
+        }
     }
 }

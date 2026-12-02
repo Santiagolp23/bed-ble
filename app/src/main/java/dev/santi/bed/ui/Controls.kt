@@ -38,6 +38,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
@@ -114,11 +115,29 @@ fun TapKey(
     lit: Boolean = false,
     description: String? = null,
     state: String? = null,
+    fireOnDown: Boolean = false,
     content: @Composable (Color) -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val click = Modifier.clickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onTap)
+    val clickPressed by source.collectIsPressedAsState()
+    var downPressed by remember { mutableStateOf(false) }
+    val pressed = clickPressed || downPressed
+    val tap by rememberUpdatedState(onTap)
+    val click = when {
+        !enabled -> Modifier
+        // Massage keys: act on touch down, lit at once (spec 004); nothing on this screen scrolls.
+        fireOnDown -> Modifier
+            .semantics { onClick { tap(); true } }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown().consume()
+                    downPressed = true
+                    tap()
+                    try { waitForUpOrCancellation() } finally { downPressed = false }
+                }
+            }
+        else -> Modifier.clickable(source, indication = null, enabled = true, role = Role.Button, onClick = onTap)
+    }
     val stateful = if (state == null) Modifier else Modifier.semantics { stateDescription = state; selected = lit }
     KeyBox(enabled, lit = pressed || lit, modifier.then(stateful).then(click), description, content)
 }
@@ -183,6 +202,10 @@ fun SplitKey(
     modifier: Modifier = Modifier,
     minusDescription: String? = null,
     plusDescription: String? = null,
+    detail: String? = null,
+    detailTag: String? = null,
+    lit: Boolean = false,
+    fireOnDown: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     Row(
@@ -193,15 +216,27 @@ fun SplitKey(
             .border(1.dp, colors.outline.copy(alpha = 0.4f), RoundedCornerShape(14.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TapKey(enabled, onMinus, Modifier.weight(0.9f).fillMaxHeight().testTag(minusTag), description = minusDescription) {
+        TapKey(enabled, onMinus, Modifier.weight(0.9f).fillMaxHeight().testTag(minusTag), description = minusDescription, fireOnDown = fireOnDown) {
             KeyText(minus, it, 22, bold = true)
         }
         Box(Modifier.width(2.dp))
         Column(Modifier.weight(1.6f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, color = colors.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            val tint = if (lit) Glow else colors.onSurface
+            Text(label, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            if (detail != null) {
+                Text(
+                    detail,
+                    color = tint,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = (if (detailTag != null) Modifier.testTag(detailTag) else Modifier)
+                        .semantics { selected = lit },
+                )
+            }
         }
         Box(Modifier.width(2.dp))
-        TapKey(enabled, onPlus, Modifier.weight(0.9f).fillMaxHeight().testTag(plusTag), description = plusDescription) {
+        TapKey(enabled, onPlus, Modifier.weight(0.9f).fillMaxHeight().testTag(plusTag), description = plusDescription, fireOnDown = fireOnDown) {
             KeyText(plus, it, 22, bold = true)
         }
     }
@@ -223,14 +258,17 @@ fun Led(label: String, lit: Boolean, modifier: Modifier = Modifier) {
 
 /** The big red STOP. Always enabled; fires on finger down. */
 @Composable
-fun StopButton(text: String, onStop: () -> Unit, modifier: Modifier = Modifier) {
+fun StopButton(text: String, onStop: () -> Unit, modifier: Modifier = Modifier, description: String? = null) {
     val stop by rememberUpdatedState(onStop)
     Box(
         modifier
             .height(72.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(Color(0xFFC62828))
-            .semantics { role = Role.Button }
+            .semantics {
+                role = Role.Button
+                if (description != null) contentDescription = description
+            }
             .pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); stop() } },
         contentAlignment = Alignment.Center,
     ) {
