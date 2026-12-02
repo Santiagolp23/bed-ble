@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Refuses force-pushes and branch deletions (GitHub branch rules need a paid plan on private repos).
+# Allowed: fast-forward pushes of main and iter/* branches. stdin: <local ref> <local sha> <remote ref> <remote sha>
+zero=0000000000000000000000000000000000000000
+while read -r lref lsha rref rsha; do
+  [[ $lsha == "$zero" ]] && { echo "pre-push: deleting $rref is not allowed" >&2; exit 1; }
+  [[ $rsha == "$zero" ]] && continue                      # new branch on the remote
+  git merge-base --is-ancestor "$rsha" "$lsha" 2>/dev/null || {
+    echo "pre-push: $rref would be rewritten (force push). Not allowed; merge or revert instead." >&2; exit 1; }
+done
+exit 0

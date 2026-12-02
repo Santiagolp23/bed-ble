@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Fast tier (<30s): lint, types, unit + acceptance tests. Run after every change.
+# The Stop hook runs this; Claude cannot finish while it is red.
+source "$(dirname "$0")/lib/common.sh"
+step "spec (AC/INV/R-n tested, assumptions marked)" "$ROOT/checks/lib/spec-coverage.sh"
+step "file length (<=${MAX_LINES:-400} lines)" "$ROOT/checks/lib/file-length.sh"
+if [[ $STACK == *ts* ]]; then
+  step "lint (biome)"   biome check --error-on-warnings .
+  step "types (tsc)"    tsc --noEmit -p .
+  step "unit+acceptance (vitest)" vitest run --reporter=dot
+fi
+if [[ $STACK == *py* ]]; then
+  step "lint (ruff)"    uv run --quiet ruff check .
+  step "types (mypy)"   uv run --quiet mypy .
+  step "unit+acceptance (pytest)" uv run --quiet pytest -q -m "not e2e"
+fi
+if [[ $STACK == *android* ]]; then
+  step "core unit tests (kotlinc, offline)" "$ROOT/checks/lib/core-tests.sh"
+  step "copy: strings.xml == COPY.md" "$ROOT/checks/lib/copy-sync.sh"
+  step "no hard-coded UI text in Kotlin" "$ROOT/checks/lib/no-hardcoded-text.sh"
+fi
+[[ -z $STACK ]] && { echo "no package.json, pyproject.toml or settings.gradle.kts found"; exit 1; }
+finish fast

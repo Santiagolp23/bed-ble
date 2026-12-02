@@ -1,0 +1,48 @@
+# --- secrets: never commit ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials*.json
+service-account*.json
+secrets.*
+*.secret
+.npmrc
+.pypirc
+# --- Claude Code: personal settings stay local ---
+.claude/settings.local.json
+.claude/*.local.*
+# --- check artifacts ---
+.checks/
+reports/
+.stryker-tmp/
+mutants/
+test-results/
+playwright-report/
+proof/
+.review/
+coverage/
+# --- deps / build ---
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.DS_Store
+# --- android / gradle ---
+.gradle/
+build/
+local.properties
+*.apk
+!site/.keep
+.kotlin/
+.idea/

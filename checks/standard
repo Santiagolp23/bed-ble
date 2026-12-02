@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Standard tier (<5m): fast + mutation testing on changed files + Playwright smoke.
+# Spike lane: fast + smoke only.
+# Run before handing anything to the owner.
+source "$(dirname "$0")/lib/common.sh"
+step "fast tier" "$ROOT/checks/fast"
+LANE=$("$ROOT/checks/lib/lane.sh")
+# Formal lane (money, auth, personal data...) needs a higher mutation score; see templates/spec.md.
+export MUTATION_MIN="${MUTATION_MIN:-$([[ $LANE == formal ]] && echo 80 || echo 70)}"
+echo "risk lane: $LANE ($([[ $LANE == spike ]] && echo "smoke only, no mutation" || echo "mutation minimum $MUTATION_MIN%"))"
+
+if [[ $STACK == *ts* ]]; then
+  # smoke first: cheaper, and mutation runs leave sockets in TIME-WAIT (see lib/smoke.sh)
+  step "smoke (playwright)" "$ROOT/checks/lib/smoke.sh"
+  mapfile -t MUT < <([[ $LANE == spike ]] || changed_src '^src/.*\.ts$' | grep -vE '\.(test|spec)\.ts$')
+  if ((${#MUT[@]})); then
+    echo "mutating: ${MUT[*]}"
+    rm -f reports/mutation/mutation.json  # never score a stale report
+    step "mutation (stryker)" stryker run --mutate "$(IFS=,; echo "${MUT[*]}")"
+    step "mutation score >= $MUTATION_MIN%" "$ROOT/checks/lib/stryker-score.sh"
+  else
+    echo "mutation: no changed src files, skipped"
+  fi
+fi
+if [[ $STACK == *py* ]]; then
+  mapfile -t MUT < <([[ $LANE == spike ]] || changed_src '^src/.*\.py$')
+  if ((${#MUT[@]})); then
+    echo "mutating: ${MUT[*]}"
+    step "mutation (mutmut)" "$ROOT/checks/lib/mutmut-changed.sh" "${MUT[@]}"
+  else
+    echo "mutation: no changed src files, skipped"
+  fi
+  [[ -d tests/e2e ]] && step "smoke (pytest e2e)" uv run --quiet pytest -q -m e2e
+fi
+if [[ $STACK == *android* ]]; then
+  echo "mutation: no Kotlin mutation tool in this kit yet, skipped"
+  step "gradle: assembleDebug + lint + unit tests" "$ROOT/checks/lib/gradle.sh" assembleDebug lintDebug :core:test testDebugUnitTest
+  step "apk: permissions are exactly the allowed ones" "$ROOT/checks/lib/apk-permissions.sh"
+fi
+finish standard

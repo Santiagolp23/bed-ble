@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Blocks commits that contain secrets. Installed via: git config core.hooksPath <dir>/.githooks
+# Bypass for a known false positive: add it to .gitleaksignore (fingerprint), never --no-verify.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+"$HERE/checks/lib/ensure-gitleaks.sh" >/dev/null
+# Non-interactive shells may lack ~/.local/bin on PATH; a missing scanner must not read as "secret found".
+command -v gitleaks >/dev/null || PATH="$HOME/.local/bin:$PATH"
+command -v gitleaks >/dev/null || { echo "✗ gitleaks is not installed (checks/lib/ensure-gitleaks.sh); commit blocked." >&2; exit 1; }
+CFG=(); [[ -f "$HERE/.gitleaks.toml" ]] && CFG=(--config "$HERE/.gitleaks.toml")
+if ! gitleaks git --pre-commit --staged --redact -v --no-banner --exit-code 1 "${CFG[@]}" .; then
+  echo "✗ gitleaks found a secret in staged changes. Remove it, rotate it if it was real, re-stage." >&2
+  exit 1
+fi

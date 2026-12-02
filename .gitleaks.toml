@@ -1,0 +1,7 @@
+# Default gitleaks rules plus project-specific ones. Docs: https://github.com/gitleaks/gitleaks
+[extend]
+useDefault = true
+
+[allowlist]
+description = "generated and vendored files"
+paths = ['''node_modules/''', '''\.venv/''', '''package-lock\.json''', '''uv\.lock''', '''reports/''', '''\.stryker-tmp/''']
