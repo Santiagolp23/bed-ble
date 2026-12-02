@@ -4,7 +4,7 @@
 # dl.google.com (Google Maven), repo.maven.apache.org and plugins.gradle.org in the egress allowlist.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-OPT="$HOME/.local/opt"; SDK="$OPT/android-sdk"
+OPT="$HOME/.local/opt"; SDK="${ANDROID_HOME:-$OPT/android-sdk}"  # CI runners ship one
 "$(dirname "$0")/ensure-jvm.sh" >/dev/null
 export JAVA_HOME="$OPT/jdk" PATH="$OPT/jdk/bin:$PATH"
 GRADLE_VER=8.14.3

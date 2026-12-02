@@ -4,7 +4,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 APK=app/build/outputs/apk/debug/app-debug.apk
-AAPT2=$(ls "$HOME"/.local/opt/android-sdk/build-tools/*/aapt2 2>/dev/null | tail -1)
+AAPT2=$(ls "${ANDROID_HOME:-$HOME/.local/opt/android-sdk}"/build-tools/*/aapt2 2>/dev/null | tail -1)
 [[ -f $APK && -x $AAPT2 ]] || { echo "missing APK or aapt2"; exit 1; }
 ALLOWED='^(android\.permission\.BLUETOOTH_SCAN|android\.permission\.BLUETOOTH_CONNECT|dev\.santi\.bed\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)$'
 PERMS=$("$AAPT2" dump permissions "$APK" | sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p")
