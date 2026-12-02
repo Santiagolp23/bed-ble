@@ -1,3 +1,5 @@
+# INACTIVE on purpose: deploy keys cannot push .github/workflows (ADR 0010). Move to
+# .github/workflows/ci.yml only when this project gets Actions.
 # Full check tier on every push and PR. Free on public repos; private repos use the
 # free plan's monthly minutes (no card on file = hard stop, never a bill).
 name: ci

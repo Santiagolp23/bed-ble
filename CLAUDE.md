@@ -31,6 +31,8 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
 - The box takes ONE BLE connection; we drop it in `onStop` so the OKIN app can connect.
 - Android drops scans after 5 starts in 30 s: always go through `ScanPacer`.
 - No phone or Bluetooth here; the hub tests on the A06 via ADB.
+- CI workflow is parked at `ci/github-ci.yml`: deploy keys cannot push `.github/workflows` (ADR 0010).
+- UI tests: Robolectric (`app/src/test`), write `proof/screenshots/*.png`; no emulator (no KVM).
 
 ## Verification (read VERIFY.md)
 - One iteration = one spec `specs/NNN-slug.md` (lane spike | fast | formal) on branch `iter/NNN-slug`.
