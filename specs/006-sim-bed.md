@@ -63,8 +63,9 @@
   `MassageState.pending: BedCommand?` (key waiting for the bed), cleared by an accepted reply.
 
 ## 5. Invariants and rules
-- **INV-4**: in FakeBed, for any frame sequence, no motor position changes more than 320 ms after the last frame of
-  that motor (or after a STOP), and positions stay in 0..100.
+- **INV-4**: in FakeBed, for any sequence of motor frames, no motor position changes more than 320 ms after the last
+  frame of that motor (or after a STOP), and positions stay in 0..100 for any frame sequence. Presets are outside the
+  320 ms rule: they travel on after STOP by design (AC-30, A-21).
 
 **Rules touched:** none
 

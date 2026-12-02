@@ -127,7 +127,6 @@ private fun TopBar(link: LinkState, onChangeBed: () -> Unit) {
             Spacer(Modifier.size(12.dp).clip(CircleShape).background(color))
             Spacer(Modifier.size(8.dp))
             Text(stringResource(label), fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("status_chip"))
-
         }
         Spacer(Modifier.weight(1f))
         if (Links.SIMULATED) {

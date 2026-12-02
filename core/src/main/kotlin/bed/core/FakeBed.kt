@@ -82,7 +82,7 @@ class FakeBed(
         when {
             cmd != null -> apply(cmd, now)
             hex == Frames.ALL_MASSAGE_OFF -> massageOff()
-            hex == Frames.STATUS_QUERY -> scheduler.schedule(replyLatencyMs) { notify(statusReply()) }
+            hex == Frames.STATUS_QUERY -> scheduler.schedule(replyLatencyMs) { notify(synchronized(this) { statusReply() }) }
         }
         log("rx $name $hex | ${state()}")
     }

@@ -42,3 +42,10 @@
 - device/a06-test.sh mode-next only checks that the mode changed (mode != LAST_MODE). A bed that stepped backwards or jumped by more than one would still PASS. AC-28 doesn't require more, but A-17 (step by one) goes untested on the device.
 - device/a06-test.sh: the uiautomator screen check covers only encendido/apagado and 'quedan N min'. It never checks the 'Modo N' label (level_mode) against the bed's reported mode.
 - device/test/fake-adb key_at: re.search(r'content-desc=...').group(1) raises AttributeError if a dump node has no content-desc attribute. Real dumps always include it, so there is no failure today.
+
+## 2026-12-01 iter/006-sim-bed round 1
+- INV-4 (no motor movement >320 ms after the last frame or a STOP) contradicts AC-30 (STOP does not stop presets). FakeBed follows AC-30, so preset motion goes on after STOP. The spec should scope INV-4 to motor frames.
+- FakeBed.statusReply() runs from the scheduled lambda without the FakeBed lock, and `left` is not volatile. The reply can read a value from another thread that is slightly out of date.
+- MassageState.pending is only cleared by an accepted reply or PARAR. If the bed stops answering after a mode or level key, the '…' stays until reconnect (STALE is still shown).
+- BedViewModel.press predicts and sets pending even when controller.press fails to send (SendFailed). The '…' then waits for a reply to a key that was never sent.
+- BedScreen.kt TopBar has a stray blank line inside the Row.

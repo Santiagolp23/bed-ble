@@ -86,7 +86,8 @@ class MassageState(
     /** Re-evaluate staleness; call it on every poll tick. */
     fun tick() {
         val since = lastReplyAt ?: createdAt
-        if (clock() - since > staleMs && source != Source.STALE) show(status, Source.STALE)
+        // Silence: show STALE and drop a pending "…" (its answer is not coming).
+        if (clock() - since > staleMs && source != Source.STALE) show(status, Source.STALE, pendingKey = null)
     }
 
     private fun predict(next: MassageStatus, key: BedCommand?) {
