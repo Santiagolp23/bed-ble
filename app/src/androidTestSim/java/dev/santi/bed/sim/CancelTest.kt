@@ -43,9 +43,9 @@ class CancelTest {
     @Test
     fun `AC-34 the app sends STOP as soon as it leaves the screen mid-hold`() {
         val touch = SystemTouch(rule)
-        var pausedAt = 0L
+        val pausedAt = java.util.concurrent.atomic.AtomicLong(0) // written on the main thread, read here
         val monitor = ActivityLifecycleMonitorRegistry.getInstance()
-        val callback = { _: android.app.Activity, stage: Stage -> if (stage == Stage.PAUSED && pausedAt == 0L) pausedAt = now() }
+        val callback = { _: android.app.Activity, stage: Stage -> if (stage == Stage.PAUSED) pausedAt.compareAndSet(0, now()) }
         InstrumentationRegistry.getInstrumentation().runOnMainSync { monitor.addLifecycleCallback(callback) }
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()) // warmed up before the hold
         touch.down("key_FOOT_UP")
@@ -56,7 +56,8 @@ class CancelTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync { monitor.removeLifecycleCallback(callback) }
         val stop = framesBetween(home, home + 2_000).firstOrNull { it.name == "STOP" }
         assertTrue(stop != null, "no STOP after Home")
-        assertTrue(pausedAt == 0L || stop.t - pausedAt < 150, "STOP ${stop.t - pausedAt} ms after the app was paused")
+        assertTrue(pausedAt.get() != 0L, "the app was never paused after Home")
+        assertTrue(stop.t - pausedAt.get() < 150, "STOP ${stop.t - pausedAt.get()} ms after the app was paused")
         assertTrue(stop.t - home < 1_500, "STOP ${stop.t - home} ms after Home")
         assertTrue(framesBetween(stop.t + 1, home + 2_000).none { it.name == BedCommand.FOOT_UP.name }, "FOOT_UP after STOP")
     }
