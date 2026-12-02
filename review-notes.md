@@ -69,3 +69,7 @@
 - FakeBed.receive: unrecognised frames (UNKNOWN hex) also stop a moving preset, because `cmd` is null for them. AC-38 doesn't say what should happen in this case.
 - BedViewModel.sendQuery: the comment 'Queries are skipped while a motor is held' is now partly out of date, since HoldQueries sends queries during holds.
 - A-25 (whether the real box tolerates a status query between motor frames during a hold) is still unverified on the real bed. Hold-time queries go to the real BleLink with no flag to turn them off if the box misbehaves.
+
+## 2026-12-01 iter/009-positions-cap60 round 2
+- Links.HOLD_QUERIES only gates onMotorFrame; this works because HoldQueries schedules only from that callback. If it ever schedules from somewhere else, the flag would stop working.
+- A-25 is still unverified on the real bed. The real flavor ships with HOLD_QUERIES = true.
