@@ -37,3 +37,8 @@
 - The fix also rewrites the AC-22 text in specs/004-live-status.md. The owner should know the acceptance criterion itself changed, not just the code.
 - There is a remaining timing gap. Suppose a query is in flight when a key is pressed, and its reply arrives after the 150 ms follow-up query (for example, when that query is sent late because the link is busy). That reply would now be accepted and the screen would briefly flicker back to the old state. This relies on replies arriving within about 130 ms; it is not a blocker.
 - The new review-notes.md entry for MassageState.kt:56 (openQueries keeps growing) is out of date: this fix removed openQueries.
+
+## 2026-12-01 iter/005-device-fixes round 1
+- device/a06-test.sh mode-next only checks that the mode changed (mode != LAST_MODE). A bed that stepped backwards or jumped by more than one would still PASS. AC-28 doesn't require more, but A-17 (step by one) goes untested on the device.
+- device/a06-test.sh: the uiautomator screen check covers only encendido/apagado and 'quedan N min'. It never checks the 'Modo N' label (level_mode) against the bed's reported mode.
+- device/test/fake-adb key_at: re.search(r'content-desc=...').group(1) raises AttributeError if a dump node has no content-desc attribute. Real dumps always include it, so there is no failure today.
