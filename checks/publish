@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Publishes the debug APK: copies it to /mnt/shared/bed/bed-debug.apk and to the download page
+# (site/public, served by checks/preview as preview-bed on PREVIEW_PORT, default 8740).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+APK=app/build/outputs/apk/debug/app-debug.apk
+[[ -f $APK ]] || { echo "no APK at $APK: run checks/standard first" >&2; exit 1; }
+VC=$(git rev-list --count HEAD)
+mkdir -p site/public
+cp "$APK" site/public/bed-debug.apk
+sed "s/VERSION_PLACEHOLDER/0.1.$VC (versionCode $VC, $(date +%F))/" site/index.html > site/public/index.html
+cp "$APK" /mnt/shared/bed/bed-debug.apk
+sha256sum site/public/bed-debug.apk | cut -c1-16
+echo "published versionCode $VC"
+# Start/restart the download page as a systemd --user service that outlives this session.
+PREVIEW_PORT=${PREVIEW_PORT:-8740} PREVIEW_CMD="python3 -I site/serve.py" checks/preview

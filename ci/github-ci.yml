@@ -1,3 +1,5 @@
+# INACTIVE on purpose: deploy keys cannot push .github/workflows (ADR 0010). Move to
+# .github/workflows/ci.yml only when this project gets Actions.
 # Full check tier on every push and PR. Free on public repos; private repos use the
 # free plan's monthly minutes (no card on file = hard stop, never a bill).
 name: ci
@@ -22,6 +24,9 @@ jobs:
         with: { node-version: 26, cache: npm }
       - uses: astral-sh/setup-uv@v6
         if: hashFiles('pyproject.toml') != ''
+      - uses: actions/setup-java@v4
+        if: hashFiles('settings.gradle.kts') != ''
+        with: { distribution: temurin, java-version: 21 }
       - name: Install deps
         run: |
           if [ -f package-lock.json ]; then npm ci --ignore-scripts && npx playwright install --with-deps chromium; fi

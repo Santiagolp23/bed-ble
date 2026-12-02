@@ -1,0 +1,82 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+}
+
+// versionCode = number of commits, so every build from a newer commit installs over the old one.
+val commitCount: Int = providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }
+    .standardOutput.asText.map { it.trim().toInt() }.getOrElse(1)
+
+android {
+    namespace = "dev.santi.bed"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "dev.santi.bed"
+        minSdk = 31
+        targetSdk = 36
+        versionCode = commitCount
+        versionName = "0.1.$commitCount"
+    }
+
+    // One debug keystore kept in the repo so every build is signed the same way and
+    // updates install over the previous version (no "signature mismatch").
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("keystore/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+    buildTypes {
+        debug { signingConfig = signingConfigs.getByName("debug") }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    buildFeatures { compose = true }
+    testOptions { unitTests.isIncludeAndroidResources = true } // Robolectric UI tests need resources
+    lint {
+        abortOnError = true
+        warningsAsErrors = true // a new lint warning fails checks/standard
+        checkReleaseBuilds = false
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
+    }
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+}
+
+dependencies {
+    implementation(project(":core"))
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.material3)
+    testImplementation(libs.junit)
+    testImplementation(kotlin("test-junit"))
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
+
+// Robolectric downloads its android-all jar inside the test JVM: hand it the sandbox proxy, if any.
+tasks.withType<Test>().configureEach {
+    System.getProperty("https.proxyHost")?.let { host ->
+        val port = System.getProperty("https.proxyPort") ?: "3128"
+        systemProperty("robolectric.dependency.proxy.host", host)
+        systemProperty("robolectric.dependency.proxy.port", port)
+        systemProperty("https.proxyHost", host)
+        systemProperty("https.proxyPort", port)
+    }
+}

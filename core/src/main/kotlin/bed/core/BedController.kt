@@ -23,15 +23,109 @@ sealed interface ControllerEvent {
     data class SendFailed(val error: Throwable) : ControllerEvent
 }
 
+/**
+ * The safety logic between the buttons and the bed. One action at a time:
+ * - MOTOR: frame now and every [Timing.repeatMs] while held; STOP [Timing.releaseStopMs] after
+ *   release; forced STOP at [Timing.maxHoldMs].
+ * - ONESHOT: one frame, STOP [Timing.oneshotStopMs] later.
+ * - A new press pre-empts the current action with an immediate STOP.
+ * - Any send failure cancels everything and makes one STOP attempt.
+ * Not thread-safe: call it, and run the [Scheduler]'s tasks, on one thread.
+ */
 class BedController(
     private val sink: FrameSink,
     private val scheduler: Scheduler,
     private val timing: Timing = Timing(),
     private val listener: (ControllerEvent) -> Unit = {},
 ) {
-    val active: BedCommand? get() = TODO()
-    fun press(cmd: BedCommand): Unit = TODO()
-    fun release(cmd: BedCommand): Unit = TODO()
-    fun cancel(): Unit = TODO()
-    fun linkLost(): Unit = TODO()
+    private var current: BedCommand? = null
+    private var stopOwed = false // release delay or one-shot: a STOP is scheduled
+    private var pressedAt = 0L
+    private var framesSent = 0L
+    private var generation = 0 // bumps on every reset, so a stale timer task does nothing
+    private val timers = mutableListOf<Cancellable>()
+
+    /** The action in progress (motor held or one-shot waiting for its STOP), else null. */
+    val active: BedCommand? get() = current
+
+    fun press(cmd: BedCommand) {
+        if (cmd.kind == Kind.STOP) return cancel()
+        if (current != null || stopOwed) {
+            reset()
+            if (!send(BedCommand.STOP)) return
+        }
+        current = cmd
+        listener(ControllerEvent.Started(cmd))
+        if (cmd.kind == Kind.MOTOR) {
+            pressedAt = scheduler.now()
+            framesSent = 0
+            later(timing.maxHoldMs) { capReached(cmd) }
+            motorTick(cmd)
+        } else if (send(cmd)) {
+            stopOwed = true
+            later(timing.oneshotStopMs) { stopNow() }
+        }
+    }
+
+    fun release(cmd: BedCommand) {
+        if (cmd != current || cmd.kind != Kind.MOTOR) return
+        reset()
+        stopOwed = true
+        later(timing.releaseStopMs) { stopNow() }
+    }
+
+    /** STOP right now, whatever is going on (also when idle: a preset may be travelling). */
+    fun cancel() {
+        reset()
+        stopNow()
+    }
+
+    /** The connection dropped: nothing can be sent; the box stops motors on its own. */
+    fun linkLost() {
+        reset()
+        listener(ControllerEvent.Stopped)
+    }
+
+    private fun motorTick(cmd: BedCommand) {
+        if (!send(cmd)) return
+        framesSent++
+        val next = pressedAt + framesSent * timing.repeatMs
+        if (next - pressedAt < timing.maxHoldMs) later(next - scheduler.now()) { motorTick(cmd) }
+    }
+
+    private fun capReached(cmd: BedCommand) {
+        reset()
+        if (send(BedCommand.STOP)) listener(ControllerEvent.CapReached(cmd))
+    }
+
+    private fun stopNow() {
+        reset()
+        if (send(BedCommand.STOP)) listener(ControllerEvent.Stopped)
+    }
+
+    /** Sends one frame. On failure: drop everything, one STOP attempt (unless that was the STOP), report. */
+    private fun send(cmd: BedCommand): Boolean {
+        try {
+            sink.send(cmd.frame)
+            return true
+        } catch (e: Exception) {
+            reset()
+            if (cmd != BedCommand.STOP) runCatching { sink.send(BedCommand.STOP.frame) }
+            listener(ControllerEvent.SendFailed(e))
+            return false
+        }
+    }
+
+    private fun later(delayMs: Long, task: () -> Unit) {
+        val gen = generation
+        timers += scheduler.schedule(delayMs) { if (gen == generation) task() }
+    }
+
+    private fun reset() {
+        generation++
+        timers.forEach { it.cancel() }
+        timers.clear()
+        current = null
+        stopOwed = false
+    }
 }
