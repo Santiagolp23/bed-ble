@@ -50,7 +50,7 @@ class KeysTest {
         val touch = SystemTouch(rule)
         touch.down("key_HEAD_UP", id = 0)
         touch.keep(1_000)
-        assertPararStops {
+        assertPararStops(touch) {
             touch.down("key_STOP_ALL", id = 1)
             Thread.sleep(60)
             touch.up(id = 1)
@@ -68,16 +68,21 @@ class KeysTest {
         assertPararStops()
     }
 
-    /** Presses PARAR (or runs [press]) and checks STOP then ALL_MASSAGE_OFF reach the bed within 150 ms. */
-    private fun assertPararStops(press: (() -> Unit)? = null) {
-        val t = now()
-        if (press == null) rule.tapTag("key_STOP_ALL") else press()
+    /**
+     * Presses PARAR (or runs [press], which must touch PARAR with [touch]) and checks STOP then ALL_MASSAGE_OFF
+     * reach the bed within 150 ms of the finger touching PARAR. v0.1.45 timed from before looking the key up on
+     * screen (which waits for the screen to settle while massage updates arrive) and saw 152 ms.
+     */
+    private fun assertPararStops(touch: SystemTouch = SystemTouch(rule), press: (() -> Unit)? = null) {
+        val before = now()
+        if (press == null) touch.tap("key_STOP_ALL") else press()
+        val t = touch.lastDownAt
         waitFor("STOP + ALL_MASSAGE_OFF", 500) {
             val names = framesBetween(t, now()).map { it.name }
             "STOP" in names && "ALL_MASSAGE_OFF" in names
         }
         val first = framesBetween(t, now()).first { it.name == "STOP" }
-        assertTrue(first.t - t < 150, "STOP ${first.t - t} ms after PARAR")
+        assertTrue(first.t - t < 150, "STOP ${first.t - t} ms after the finger touched PARAR (${t - before} ms to find and touch it)")
     }
 
     @Test

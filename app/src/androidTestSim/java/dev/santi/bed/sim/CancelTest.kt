@@ -28,7 +28,7 @@ class CancelTest {
         touch.down("key_HEAD_UP")
         touch.keep(1_500)
         val t = now()
-        touch.moveBy(0f, 1_500f) // far below the key
+        touch.moveTo("key_MEMORY") // off the key, still on screen
         touch.keep(500)
         touch.up()
         val stop = framesBetween(t, t + 500).firstOrNull { it.name == "STOP" }

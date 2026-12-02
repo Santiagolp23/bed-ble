@@ -192,7 +192,7 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
      */
     override fun stopAll() {
         Log.i(UI_TAG, "tap=STOP")
-        post { stopAllNow() }
+        postFirst { stopAllNow() }
     }
 
     private fun stopAllNow() {
@@ -212,7 +212,7 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
     override fun release(cmd: BedCommand) = post { controller.release(cmd) }
 
     /** STOP now: finger cancelled, app paused, STOP button. Never an error when not connected. */
-    override fun stop() = post { if (link.isReady) controller.cancel() else controller.linkLost() }
+    override fun stop() = postFirst { if (link.isReady) controller.cancel() else controller.linkLost() }
 
     fun onForeground() = post { link.setForeground(true) }
 
@@ -233,6 +233,14 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
 
     override fun dismissMessage() = _ui.update { it.copy(message = null) }
 
+
+    /**
+     * STOP and PARAR jump the queue: anything already waiting on the BLE thread (a key's frame, a status query)
+     * runs after them (spec 008).
+     */
+    private fun postFirst(block: () -> Unit) {
+        handler.postAtFrontOfQueue(block)
+    }
 
     private fun post(block: () -> Unit) {
         handler.post(block)

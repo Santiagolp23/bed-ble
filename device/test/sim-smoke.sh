@@ -14,9 +14,9 @@ hold() { mkdir -p "$T/$1/out"; FAKE_DIR="$T/$1" ADB="$PWD/device/test/fake-adb-s
 
 check "sim suite: all passing tests give PASS"    "$(FAKE_INSTRUMENT=pass sim pass)" 0 pass
 grep -q 'tests: 8  passed: 8' "$T/pass.out" || { echo "  FAIL wrong counts"; FAILED=1; }
-grep -q '<testcase classname="dev.santi.bed.sim.KeysTest" name="B3 AC-33 the lounge preset reads Lounge">' "$T/pass/out/0.1.40-sim/junit.xml" \
+grep -q '<testcase classname="dev.santi.bed.sim.KeysTest" name="B3 AC-33 the lounge preset reads Lounge">' "$T"/pass/out/0.1.40-sim/*/junit.xml \
   || { echo "  FAIL junit.xml"; FAILED=1; }
-[[ -f $T/pass/out/0.1.40-sim/bed-sim-1.mp4 ]] || { echo "  FAIL video not pulled"; FAILED=1; }
+ls "$T"/pass/out/0.1.40-sim/*/bed-sim-1.mp4 >/dev/null 2>&1 || { echo "  FAIL video not pulled"; FAILED=1; }
 check "sim suite: a failing test gives FAIL"      "$(FAKE_INSTRUMENT=fail sim fail)" 1 fail
 grep -q 'only 24 keys found' "$T/fail.out" && grep -q 'tests: 45  passed: 8  failed: 37' "$T/fail.out" || { echo "  FAIL failure message not shown"; FAILED=1; }
 check "sim suite: a locked phone is refused"      "$(FAKE_LOCKED=1 sim locked)" 2 locked
@@ -27,4 +27,9 @@ grep -q 'VERDICT: the hold broke' "$T/holdbad.out" || { echo "  FAIL broken hold
 R=$(awk -f device/lib/hold-report.awk device/test/fixtures/a06-sim-v0.1.40-logcat.txt)
 if [[ $(grep -c 'frames' <<<"$R") == 32 && $(grep -c '35s  frames 100  span  29.70 s' <<<"$R") == 8 ]]; then echo "  ok   hold report reads the real A06 logcat"
 else echo "  FAIL hold report on the real A06 logcat:"; head -5 <<<"$R"; FAILED=1; fi
+# Two runs must land in two folders (v0.1.45: the hold run overwrote the first run's summary).
+mkdir -p "$T/two"; for c in dev.santi.bed.sim.KeysTest dev.santi.bed.sim.HoldTest; do
+  FAKE_DIR="$T/two" ADB="$PWD/device/test/fake-adb-sim" OUT_ROOT="$T/two/out" bash device/a06-sim-test.sh --class "$c" "$T/sim.apk" "$T/sim-test.apk" >/dev/null 2>&1; done
+if [[ $(ls -d "$T"/two/out/0.1.40-sim/*/ | wc -l) == 2 && -d $(ls -d "$T"/two/out/0.1.40-sim/*-KeysTest/ | head -1) ]]; then echo "  ok   each run gets its own folder"
+else echo "  FAIL runs share a folder: $(ls "$T"/two/out/0.1.40-sim/)"; FAILED=1; fi
 exit $FAILED
