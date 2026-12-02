@@ -5,3 +5,8 @@
 - BleLink.send can block the BLE handler thread for up to ~90 ms with Thread.sleep while retrying writes. A timer task such as a STOP due at the same moment runs late by that much. No failure seen, only reduced timing margin.
 - Because of onWindowFocusChanged(false) → vm.stop(), any focus loss sends STOP, including a notification heads-up taking focus mid-hold. That is the safe direction, but it may look like a spurious stop during the owner's test.
 - site/serve.py listens on 0.0.0.0 by default. It only serves site/public (the APK and index), so this is fine on a LAN; just be aware of it.
+
+## 2026-12-01 iter/001-bed-app round 2
+- Prior blockers: none (round 1 was clean).
+- choose() connects directly, but a retry left queued from a deferred scanForChoice can still fire later. That is harmless, because start() sees gatt != null and only re-reports CONNECTING.
+- RECEIVER_EXPORTED for ACTION_STATE_CHANGED is fine: it is a protected system broadcast.

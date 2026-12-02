@@ -19,8 +19,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
-import android.os.SystemClock
 import bed.core.FrameSink
+import bed.core.ScanPacer
 import dev.santi.bed.BedPrefs
 import java.io.IOException
 import java.util.UUID
@@ -60,14 +60,13 @@ class BleLink(
     private var writeChar: BluetoothGattCharacteristic? = null
     private var foreground = false
     private var scanning = false
-    private var lastScanStart = -MIN_SCAN_GAP_MS
+    private val pacer = ScanPacer(HandlerScheduler(handler), MIN_SCAN_GAP_MS)
     private val found = linkedMapOf<String, FoundBed>()
 
     var isReady = false
         private set
 
     private val retry = Runnable { start() }
-    private val findTimeout = Runnable { onFindTimeout() }
     private val connectTimeout = Runnable { onConnectFailed() }
     private val release = Runnable { closeGatt() }
 
@@ -78,7 +77,6 @@ class BleLink(
             start()
         } else {
             handler.removeCallbacks(retry)
-            handler.removeCallbacks(findTimeout)
             handler.removeCallbacks(connectTimeout)
             stopScan()
             // Give the STOP frame sent just before this a moment to leave, then free the box.
@@ -163,6 +161,7 @@ class BleLink(
         override fun onScanFailed(errorCode: Int) {
             handler.post {
                 scanning = false
+                pacer.cancel()
                 if (foreground) {
                     onState(LinkState.NOT_FOUND)
                     handler.postDelayed(retry, RETRY_MS)
@@ -175,31 +174,31 @@ class BleLink(
         found.clear()
         onFound(emptyList())
         onState(LinkState.CHOOSING)
-        startScan(null) // name-prefix filters don't exist in ScanFilter; we filter in onScanResult
+        // name-prefix filters don't exist in ScanFilter; we filter in onScanResult
+        pacer.begin(timeoutMs = null, start = { startScan(null) })
     }
 
     private fun scanForSaved(address: String) {
         onState(LinkState.SEARCHING)
-        startScan(listOf(ScanFilter.Builder().setDeviceAddress(address).build()))
-        handler.postDelayed(findTimeout, FIND_TIMEOUT_MS)
+        val filters = listOf(ScanFilter.Builder().setDeviceAddress(address).build())
+        pacer.begin(FIND_TIMEOUT_MS, start = { startScan(filters) }, onTimeout = ::onFindTimeout)
     }
 
     private fun startScan(filters: List<ScanFilter>?) {
-        val scanner = adapter?.bluetoothLeScanner ?: return onFindTimeout()
-        stopScan()
-        val wait = lastScanStart + MIN_SCAN_GAP_MS - SystemClock.elapsedRealtime()
-        if (wait > 0) {
-            handler.removeCallbacks(findTimeout)
-            handler.postDelayed(retry, wait)
-            return
-        }
-        lastScanStart = SystemClock.elapsedRealtime()
+        val scanner = adapter?.bluetoothLeScanner ?: return // Bluetooth just went off; the receiver handles it
+        stopHardwareScan()
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
         scanner.startScan(filters, settings, scanCallback)
         scanning = true
     }
 
+    /** Stops the running scan and drops any deferred one and its timeout. */
     private fun stopScan() {
+        pacer.cancel()
+        stopHardwareScan()
+    }
+
+    private fun stopHardwareScan() {
         if (!scanning) return
         scanning = false
         runCatching { adapter?.bluetoothLeScanner?.stopScan(scanCallback) }
@@ -211,7 +210,6 @@ class BleLink(
         val saved = prefs.address
         if (saved != null) {
             if (address != saved) return
-            handler.removeCallbacks(findTimeout)
             stopScan()
             connect(result.device)
             return
