@@ -76,6 +76,7 @@ interface BedActions {
  * thread, so the safety logic in bed.core never sees two callers at once.
  */
 private const val UI_TAG = "BedUi"
+private const val QUERY_GAP_MS = 3_000L // more than one 2 s poll period without a query
 
 class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
     private val thread = HandlerThread("bed-ble").apply { start() }
@@ -140,7 +141,13 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
 
     private fun newMassageState() = MassageState(SystemClock::uptimeMillis, onChange = ::publishMassage)
 
+    private var lastQueryAt = 0L
+
     private fun sendQuery() {
+        val now = SystemClock.uptimeMillis()
+        // Queries are skipped while a motor is held; that silence is ours, not the bed's (B4).
+        if (now - lastQueryAt > QUERY_GAP_MS) shown.restartSilence()
+        lastQueryAt = now
         shown.tick()
         if (link.isReady && runCatching { tx.send(Frames.bytes(Frames.STATUS_QUERY)) }.isSuccess) shown.onQuerySent()
     }

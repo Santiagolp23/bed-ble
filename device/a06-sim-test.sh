@@ -2,8 +2,15 @@
 # Device-sim tier: runs the on-device test suite on the A06 against the SIMULATED bed (app "Cama SIMULADO",
 # dev.santi.bed.sim). Never talks to the real bed. Required before any version reaches the owner.
 #
-#   device/a06-sim-test.sh [--class dev.santi.bed.sim.HoldTest] [sim.apk] [sim-test.apk]
+#   device/a06-sim-test.sh [--class CLASSES] [sim.apk] [sim-test.apk]
 #     defaults: /d/exchange/bed/bed-sim.apk  /d/exchange/bed/bed-sim-test.apk
+#   Run in pieces with --class (comma-separated; Class#method for one test). Classes, about:
+#     dev.santi.bed.sim.KeysTest     1.5 min  every key, PARAR in every state, Lounge
+#     dev.santi.bed.sim.MassageTest  1 min    mode wrap, levels, timer cycle (B2)
+#     dev.santi.bed.sim.CancelTest   20 s     slide-off, app leaves the screen mid-hold
+#     dev.santi.bed.sim.ScreenTest   15 s     fit on the A06, no split words
+#     dev.santi.bed.sim.HoldTest     5 min    1/5/15 s holds on every motor key + one 35 s cap (B1)
+#   Everything: about 8 minutes.
 #
 # Records the screen (3-minute segments, adb screenrecord's limit) and pulls videos, logcat, the raw
 # instrumentation output and a JUnit XML into /d/exchange/bed/device-proof/<version>-sim/.
@@ -53,7 +60,7 @@ REC_PID=$!
 cleanup() { kill "$LOGCAT_PID" "$REC_PID" 2>/dev/null; sh_ pkill -INT screenrecord >/dev/null 2>&1; }
 trap cleanup EXIT
 
-echo "== running the on-device suite (about 15 minutes for everything)"
+echo "== running the on-device suite (${CLASS:-all classes, about 8 minutes})"
 ARGS=(-w -r)
 [[ -n $CLASS ]] && ARGS+=(-e class "$CLASS")
 adb shell am instrument "${ARGS[@]}" "$RUNNER" | tr -d '\r' | tee "$OUT/instrument-raw.txt" |
@@ -62,5 +69,12 @@ adb shell am instrument "${ARGS[@]}" "$RUNNER" | tr -d '\r' | tee "$OUT/instrume
 cleanup; trap - EXIT; sleep 3
 for f in $(sh_ ls /sdcard/ | grep '^bed-sim-[0-9]*\.mp4$'); do adb pull "/sdcard/$f" "$(winpath "$OUT/$f")" >/dev/null 2>&1; sh_ rm "/sdcard/$f"; done
 
-{ echo "version: $VERSION"; awk -v xml="$OUT/junit.xml" -f "$here/lib/instrument-report.awk" "$OUT/instrument-raw.txt"; } | tee "$OUT/summary.txt"
+{
+  echo "version: $VERSION"
+  awk -v xml="$OUT/junit.xml" -f "$here/lib/instrument-report.awk" "$OUT/instrument-raw.txt"
+  if grep -q 'started: hold\[' "$OUT/logcat.txt"; then
+    echo "holds as the simulated bed saw them (span should match the hold; 35 s stops at 29.7 s):"
+    awk -f "$here/lib/hold-report.awk" "$OUT/logcat.txt"
+  fi
+} | tee "$OUT/summary.txt"
 grep -q '^RESULT: PASS' "$OUT/summary.txt"

@@ -5,8 +5,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import bed.core.BedCommand
 import bed.core.FakeBed
@@ -46,11 +44,10 @@ fun SimRule.tagText(tag: String): String =
     onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.TestTag, tag), useUnmergedTree = true)
         .fetchSemanticsNodes().joinToString(" ") { text(it.config) }
 
+/** Taps go through the system input pipeline (see [SystemTouch]), not Compose's test injector. */
 fun SimRule.tap(cmd: BedCommand) = tapTag("key_${cmd.name}")
 
-fun SimRule.tapTag(tag: String) {
-    onNodeWithTag(tag).performTouchInput { down(center); up() }
-}
+fun SimRule.tapTag(tag: String) = SystemTouch(this).tap(tag)
 
 /** Frames the bed received in [from, to], by name. */
 fun framesBetween(from: Long, to: Long): List<FakeBed.Frame> = bed.frames.filter { it.t in from..to }
@@ -62,8 +59,13 @@ fun SimRule.resetBed() {
     Thread.sleep(400)
 }
 
-/** Starts massage, so status replies change every 2 s during the test (they caused recompositions). */
+/**
+ * Starts massage, so status replies change every 2 s during the test (they caused recompositions).
+ * Waits until the key's own STOP has gone out: a key pressed earlier pre-empts with a STOP (AC-7), which the
+ * v0.1.40 hold tests mistook for an early STOP.
+ */
 fun SimRule.startMassage() {
     if (!bed.massageOn) tap(BedCommand.MASSAGE_TOGGLE)
     waitFor("massage on") { bed.massageOn }
+    Thread.sleep(400)
 }

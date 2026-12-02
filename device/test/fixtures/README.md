@@ -2,6 +2,7 @@
 
 - `a06-v0.1.29-logcat.txt`, `a06-v0.1.29-ui.xml`: REAL captures from the A06 (hub, 2026-12-01). The fake adbs
   replay them or copy their exact line format.
-- `instrument-pass.txt`, `instrument-fail.txt`: written to AndroidJUnitRunner's documented `am instrument -r`
-  format, NOT yet captured from the A06. Replace them with `instrument-raw.txt` from the first hub run of
-  `device/a06-sim-test.sh` (the device-proof folder) — hand-written fixtures hid a parser bug before (spec 005).
+- `instrument-fail.txt`: REAL `am instrument -r` output of the first A06 sim run (v0.1.40, 45 tests, 37 failed).
+- `instrument-pass.txt`: the passing blocks of that same real output, verbatim, with the runner's OK tail.
+- `a06-sim-v0.1.40-logcat.txt`: REAL logcat of that run (BedSim/BedUi/BedNotify/TestRunner); `lib/hold-report.awk`
+  must read it (32 holds, 35 s ones at 29.7 s).

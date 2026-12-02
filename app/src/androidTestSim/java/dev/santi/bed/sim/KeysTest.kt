@@ -2,9 +2,7 @@ package dev.santi.bed.sim
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performTouchInput
 import bed.core.BedCommand
 import bed.core.Kind
 import dev.santi.bed.MainActivity
@@ -46,15 +44,21 @@ class KeysTest {
         waitFor("massage off") { !bed.massageOn }
     }
 
+    /** Two real fingers: one keeps holding Subir cabeza while the other presses PARAR. */
     @Test
     fun `AC-35 PARAR while a motor key is held stops the motor`() {
-        rule.onNodeWithTag("key_HEAD_UP").performTouchInput { down(0, center) }
-        Thread.sleep(1_000)
-        assertPararStops { rule.onNodeWithTag("key_STOP_ALL").performTouchInput { down(1, center); up(1) } }
+        val touch = SystemTouch(rule)
+        touch.down("key_HEAD_UP", id = 0)
+        touch.keep(1_000)
+        assertPararStops {
+            touch.down("key_STOP_ALL", id = 1)
+            Thread.sleep(60)
+            touch.up(id = 1)
+        }
         val t = now()
-        Thread.sleep(800)
-        assertTrue(framesBetween(t, now()).none { it.name == "HEAD_UP" }, "HEAD_UP kept coming after PARAR")
-        rule.onNodeWithTag("key_HEAD_UP").performTouchInput { up(0) }
+        touch.keep(800) // the first finger is still down
+        assertTrue(framesBetween(t + 50, now()).none { it.name == "HEAD_UP" }, "HEAD_UP kept coming after PARAR")
+        touch.up(id = 0)
     }
 
     @Test
