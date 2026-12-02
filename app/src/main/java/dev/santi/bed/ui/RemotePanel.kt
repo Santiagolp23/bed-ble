@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -62,7 +63,17 @@ private fun SectionTitle(res: Int) {
  */
 @Composable
 fun ColumnScope.PositionsPanel(ui: UiState, enabled: Boolean, vm: BedActions) {
-    SectionTitle(R.string.section_positions)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        SectionTitle(R.string.section_positions)
+        Spacer(Modifier.weight(1f))
+        // Raw position numbers from the bed: the maximum is not known yet, so no bar or percentage (spec 009 A-26).
+        val p = ui.positions
+        val style = Modifier.padding(start = 12.dp)
+        Text(p?.let { stringResource(R.string.pos_head, it.head) } ?: stringResource(R.string.pos_head_unknown),
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = style.testTag("pos_head"))
+        Text(p?.let { stringResource(R.string.pos_foot, it.foot) } ?: stringResource(R.string.pos_foot_unknown),
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = style.testTag("pos_foot"))
+    }
     KeyRow {
         TapKey(enabled, { vm.press(BedCommand.MEMORY) }, Modifier.weight(1f).testTag(keyTag(BedCommand.MEMORY)), description = stringResource(R.string.desc_memory)) {
             KeyText(stringResource(R.string.key_memory), it, 17, bold = true)

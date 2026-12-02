@@ -184,4 +184,19 @@ class MassageLiveUiTest {
         show(fromBed(bedOff()))
         assertEquals("Lounge", allText(node(keyTag(BedCommand.LOUNGE))).trim())
     }
+
+    @Test
+    fun `AC-36 head and foot positions are shown as numbers, a dash when unknown`() {
+        show(fromBed(bedOff()))
+        assertEquals(ctx.getString(R.string.pos_head_unknown), text("pos_head"))
+        ui = ui.copy(positions = bed.core.BedPositions(119, 118))
+        rule.waitForIdle()
+        assertEquals(ctx.getString(R.string.pos_head, 119), text("pos_head"))
+        assertEquals(ctx.getString(R.string.pos_foot, 118), text("pos_foot"))
+    }
+
+    @Test
+    fun `A-1 the cap message says 60 seconds (owner, spec 009)`() {
+        assertTrue("60" in ctx.getString(R.string.msg_cap), ctx.getString(R.string.msg_cap))
+    }
 }

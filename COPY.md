@@ -22,7 +22,7 @@ You own these words. Change the text column, tell me, and I'll update
 | `msg_no_permission` | La app necesita el permiso "Dispositivos cercanos" para hablar con la cama. |
 | `msg_choose` | Toca tu cama en la lista. Su nombre empieza por "Smartbed". |
 | `msg_none_found` | Todavía no aparece ninguna cama. Acércate y revisa que esté enchufada. |
-| `msg_cap` | Se detuvo sola: máximo 30 segundos seguidos. |
+| `msg_cap` | Se detuvo sola: máximo 60 segundos seguidos. |
 | `msg_send_failed` | No se pudo enviar la orden. Se detuvo todo. |
 | `action_enable_bt` | Encender Bluetooth |
 | `action_grant` | Dar permiso |
@@ -84,6 +84,10 @@ You own these words. Change the text column, tell me, and I'll update
 | `sim_label` | SIMULADO |
 | `massage_pending` | … |
 | `massage_mode_pending` | Modo … |
+| `pos_head` | Cabeza %1$d |
+| `pos_foot` | Pies %1$d |
+| `pos_head_unknown` | Cabeza – |
+| `pos_foot_unknown` | Pies – |
 | `confirm_forget` | ¿Olvidar esta cama y buscar otra? |
 | `action_forget_yes` | Sí, olvidar |
 | `action_forget_no` | No |

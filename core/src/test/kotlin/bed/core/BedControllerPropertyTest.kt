@@ -10,7 +10,7 @@ import kotlin.test.fail
 /**
  * INV-1: random press/release/cancel/linkLost/time sequences (fixed seeds, 300+ runs).
  * (a) motor frames of two commands never interleave without a STOP between them;
- * (b) no motor frame is sent 30 000 ms or more after its press;
+ * (b) no motor frame is sent 60 000 ms or more after its press;
  * (c) after release/cancel of the active action and 1 s of quiet, the last frame is STOP
  *     (unless the link was lost and nothing was sent since, or nothing was ever sent).
  */
@@ -72,7 +72,7 @@ class BedControllerPropertyTest {
                 ctl.linkLost()
             }
             else -> {
-                val ms = if (run.rnd.nextInt(10) == 0) run.rnd.nextLong(35_000) else run.rnd.nextLong(1_500)
+                val ms = if (run.rnd.nextInt(10) == 0) run.rnd.nextLong(65_000) else run.rnd.nextLong(1_500)
                 run.log += "wait($ms)"
                 run.rig.sched.advanceBy(ms)
             }
@@ -128,14 +128,14 @@ class BedControllerPropertyTest {
         }
     }
 
-    /** (b): every motor frame is less than 30 000 ms after the latest press of that command. */
+    /** (b): every motor frame is less than 60 000 ms after the latest press of that command. */
     private fun checkHoldCap(run: Run) {
         for (s in run.rig.sink.attempts.filter { it.ok }) {
             val cmd = byHex[s.hex] ?: continue
             if (cmd.kind != Kind.MOTOR) continue
             val latest = run.presses.filter { it.first == cmd && it.second <= s.t }.maxOfOrNull { it.second }
             val pressedAt = assertNotNull(latest, "(b) ${cmd.name} sent at t=${s.t} without a press")
-            assertTrue(s.t - pressedAt < 30_000, "(b) ${cmd.name} sent at t=${s.t}, pressed at $pressedAt")
+            assertTrue(s.t - pressedAt < 60_000, "(b) ${cmd.name} sent at t=${s.t}, pressed at $pressedAt")
         }
     }
 }

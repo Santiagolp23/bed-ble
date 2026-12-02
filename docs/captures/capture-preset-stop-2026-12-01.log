@@ -1,0 +1,32 @@
+--------- beginning of main
+12-01 21:42:22.416 I/BedStep (  308): ZG
+12-01 21:42:22.554 I/BedNotify(22465): tx=ZERO_G
+12-01 21:42:22.663 I/BedNotify(22465): tx=STOP
+12-01 21:42:23.451 I/BedNotify(22465): tx=STATUS_QUERY
+12-01 21:42:23.465 I/BedNotify(22465): rx=a50b0e0000000200000049004900000000 after=ZERO_G +911ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:42:23.677 I/BedStep (  318): PARAR
+12-01 21:42:23.784 I/BedNotify(22465): tx=STOP
+12-01 21:42:23.803 I/BedNotify(22465): tx=ALL_MASSAGE_OFF
+12-01 21:42:23.912 I/BedNotify(22465): tx=STOP
+12-01 21:42:23.957 I/BedNotify(22465): tx=STATUS_QUERY
+12-01 21:42:23.985 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +182ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:42:25.484 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +1682ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:42:27.500 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +3697ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:42:29.514 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +5711ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:42:31.596 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +7793ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:42:33.479 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +9676ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:42:35.494 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +11691ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:42:37.510 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +13707ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:42:39.525 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +15723ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:42:41.475 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +17672ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:42:43.489 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +19687ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:42:45.506 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +21703ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:42:47.585 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +23782ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:42:49.534 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +25732ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:42:51.615 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +27812ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:42:53.500 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +29697ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:42:55.515 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +31712ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:42:57.854 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +34052ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:42:59.545 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +35743ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:43:01.495 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +37692ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0
+12-01 21:43:03.511 I/BedNotify(22465): rx=a50b0e0000000200000077007600000000 after=ALL_MASSAGE_OFF +39708ms decoded=on=0 left=0 timer=0 mode=2 head=0 foot=0

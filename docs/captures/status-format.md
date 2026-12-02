@@ -12,7 +12,9 @@ Facts: TIMER cycles 10 → 20 → 30 → OFF (massage stops); pressing HEAD+ whi
 `05020200000000` (ALL_MASSAGE_OFF) confirmed: massage on (0257) → off (0000) in one press; pressing again keeps it off.
 Latency: write → reply ~40-130 ms; tap → write ~110 ms (incl. adb log overhead).
 
-## Update 2026-12-01 (device run of v0.1.29 on the A06, `device/test/fixtures/a06-v0.1.29-logcat.txt`)
-- Byte 6 (mode) is NOT limited to 1..3: MODE_NEXT from 3 gave 4 (`a50b0e00023d0401010000000c00000000`).
-  The range is unknown; the app shows "Modo N" and accepts any value.
-- The bed sometimes sends the same reply twice for one query (e.g. 20:10:28.764 in the first capture).
+## Update 21:42 (hub, real bed, owner watching)
+- Bytes 9-10 = HEAD position, bytes 11-12 = FOOT position, big-endian (flat: head 0x0000, foot 0x000c).
+  ZERO_G → after 0.9 s head 0x49 foot 0x49, after 1.4 s 0x77/0x76; PARAR → stays 0x77/0x76 for 3.5 s.
+- Q1 ANSWERED: PARAR (STOP + ALL_MASSAGE_OFF + STOP) stops a running preset mid-travel. Owner saw it stop half-way.
+- Massage mode reported 2 here (byte 6) while massage off.
+Raw: D:\shared\bed\capture-preset-stop-2026-12-01.log

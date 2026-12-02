@@ -11,6 +11,10 @@ import java.io.IOException
 object Links {
     const val SIMULATED = true
 
+    /** Status queries between motor frames during a hold (spec 009). Real bed: on, pending the hub's check (A-25);
+     *  set to false here if the bed stutters while a key is held. */
+    const val HOLD_QUERIES = true
+
     /** The running simulated bed, for on-device tests (same process). */
     @Volatile
     var bed: FakeBed? = null

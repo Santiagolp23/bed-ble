@@ -34,6 +34,11 @@ fun waitFor(what: String, timeoutMs: Long = 3_000, cond: () -> Boolean) {
 fun SimRule.connected() {
     val want = activity.getString(dev.santi.bed.R.string.status_connected)
     waitFor("status '$want'", 5_000) { runCatching { tagText("status_chip") }.getOrNull() == want }
+    // Touches injected while the window is still animating in got lost (v0.1.47 ScreenTest: no tap reached the
+    // app ~1 s after focus). Wait for focus and idle; the script also turns animations off for the run.
+    waitFor("window focus", 5_000) { activity.hasWindowFocus() }
+    androidx.test.uiautomator.UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation())
+        .waitForIdle(2_000)
 }
 
 fun text(config: androidx.compose.ui.semantics.SemanticsConfiguration): String =

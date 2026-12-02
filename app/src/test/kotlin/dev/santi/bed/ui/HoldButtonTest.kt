@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import org.junit.Rule
@@ -80,5 +81,23 @@ class HoldButtonTest {
         assertEquals(emptyList(), log)
         rule.onNodeWithText("tap").performTouchInput { down(center); up() }
         assertEquals(listOf("tap"), log)
+    }
+
+    /**
+     * B5 (hub, A06 sim, v0.1.47): a hold must end as soon as the finger crosses the key's visible edge. Passes with
+     * the existing gesture code (keys are larger than 48 dp, so Compose adds no extended touch padding); kept as a
+     * guard. The on-device CancelTest measures the real delay from the edge crossing.
+     */
+    @Test
+    fun `B5 sliding just past the visible edge cancels`() {
+        setUp()
+        val key = rule.onNodeWithText("hold").onParent() // the key itself, not its label
+        key.performTouchInput {
+            down(center)
+            moveTo(Offset(center.x, height + 8f)) // 8 px below the key: inside Compose's extended padding
+        }
+        rule.waitForIdle()
+        assertEquals(listOf("press", "cancel"), log)
+        key.performTouchInput { up() }
     }
 }
