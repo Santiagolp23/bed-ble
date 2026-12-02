@@ -27,7 +27,8 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
   lint, Robolectric UI tests for both flavors, permission allowlist, device scripts vs fake adbs.
 - **device-sim** (hub, A06, REQUIRED before any owner hand-off): `device/a06-sim-test.sh` installs `bed-sim.apk`
   ("Cama SIMULADO", `dev.santi.bed.sim`, a `FakeBed` inside, never the real bed) + `bed-sim-test.apk` and runs
-  `app/src/androidTestSim` on the phone (holds 1/5/15/35 s per motor, keys, PARAR, massage, fit), with video.
+  `app/src/androidTestSim` on the phone (~8 min; `--class` for pieces), with video and a per-hold evidence table.
+  Tests touch like a finger (`SystemTouch`, UiAutomation); Compose test injection misfired on the A06 (spec 007).
   Explore: `device/a06-hold.sh HEAD_UP 15` prints the frame timeline the simulated bed received.
 - **real-bed smoke** (optional, owner-approved): `device/a06-test.sh`, massage keys + light only, short.
 - `checks/publish` copies `bed-debug.apk`, `bed-sim.apk`, `bed-sim-test.apk` and the scripts to `/mnt/shared/bed/`.
@@ -35,11 +36,9 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
 - Toolchain in `~/.local/opt` (`checks/lib/ensure-*.sh`); JVM tools need the proxy as flags (`checks/lib/gradle.sh`).
 
 ## Gotchas
-- Sandbox egress (`/etc/egress/allow.txt`) must allow dl.google.com, maven.google.com, repo.maven.apache.org,
-  repo1.maven.org, plugins.gradle.org for any Gradle/Android build. GitHub is allowed (JDK, kotlinc, Gradle).
+- Egress (`/etc/egress/allow.txt`) must allow Google Maven, Maven Central and the Gradle portal; GitHub hosts tools.
 - The box takes ONE BLE connection; we drop it in `onStop` so the OKIN app can connect.
 - Android drops scans after 5 starts in 30 s: always go through `ScanPacer`.
-- No phone or Bluetooth here; the hub tests on the A06 via ADB.
 - CI workflow is parked at `ci/github-ci.yml`: deploy keys cannot push `.github/workflows` (ADR 0010).
 - UI tests: Robolectric (`app/src/test`), write `proof/screenshots/*.png`; no emulator (no KVM).
 

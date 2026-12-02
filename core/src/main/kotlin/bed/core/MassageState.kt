@@ -60,6 +60,7 @@ class MassageState(
         private set
 
     private val createdAt = clock()
+    private var silenceFrom = Long.MIN_VALUE
     private var lastReplyAt: Long? = null
     private var keyAt: Long? = null // a prediction is waiting for its confirmation
     private var queriedAfterKey = false
@@ -83,9 +84,14 @@ class MassageState(
         show(reply, Source.BED, pendingKey = null)
     }
 
+    /** Polling resumes after a pause the app chose (a motor hold): that silence is not the bed's fault. */
+    fun restartSilence() {
+        silenceFrom = clock()
+    }
+
     /** Re-evaluate staleness; call it on every poll tick. */
     fun tick() {
-        val since = lastReplyAt ?: createdAt
+        val since = maxOf(lastReplyAt ?: createdAt, silenceFrom)
         // Silence: show STALE and drop a pending "…" (its answer is not coming).
         if (clock() - since > staleMs && source != Source.STALE) show(status, Source.STALE, pendingKey = null)
     }

@@ -55,3 +55,11 @@
 - FakeBed.kt:85: the lambda passed to `schedule` has type () -> Unit, so `this` is FakeBed. statusReply() now runs under the same lock as the rest of FakeBed.
 - MassageState.kt:90: when the bed goes STALE, the pending key is now cleared. That fixes the '…' that stayed on screen until reconnect.
 - specs/006-sim-bed.md: INV-4 now covers motor frames only, with presets excluded by AC-30/A-21. This resolves the conflict noted in round 1, but it is a spec text change the owner may want to confirm.
+
+## 2026-12-01 iter/007-device-sim-fixes round 1
+- BedViewModel.sendQuery: restartSilence() runs whenever two queries are more than 3 s apart, so one skipped 2 s tick is enough, even after a 1 s hold. If the user keeps holding motor keys every few seconds while the bed is really silent, STALE and the dropping of a pending '…' are put off each time. Only an edge case.
+- CancelTest: `pausedAt` is written on the main thread and read on the test thread without @Volatile. Also, `pausedAt == 0L ||` makes the ≤150 ms-after-pause check pass silently if the PAUSED callback never fires.
+- MassageState.restartSilence() is never reset when a new MassageState is made on reconnect; this is harmless because the instance is replaced, but `lastQueryAt` in the ViewModel carries over between connections.
+
+## 2026-12-01 iter/007-device-sim-fixes round 2
+- CLAUDE.md: the gotcha 'No phone or Bluetooth here; the hub tests on the A06 via ADB' was dropped. Nothing else in the file states that the box has no phone or Bluetooth.

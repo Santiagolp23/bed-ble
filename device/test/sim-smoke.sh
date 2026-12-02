@@ -13,15 +13,18 @@ hold() { mkdir -p "$T/$1/out"; FAKE_DIR="$T/$1" ADB="$PWD/device/test/fake-adb-s
         bash device/a06-hold.sh HEAD_UP 5 > "$T/$1.out" 2>&1; echo $?; }
 
 check "sim suite: all passing tests give PASS"    "$(FAKE_INSTRUMENT=pass sim pass)" 0 pass
-grep -q 'tests: 2  passed: 2' "$T/pass.out" || { echo "  FAIL wrong counts"; FAILED=1; }
-grep -q '<testcase classname="dev.santi.bed.sim.HoldTest" name="hold\[B1 AC-34 hold HEAD_UP 5s\]">' "$T/pass/out/0.1.40-sim/junit.xml" \
+grep -q 'tests: 8  passed: 8' "$T/pass.out" || { echo "  FAIL wrong counts"; FAILED=1; }
+grep -q '<testcase classname="dev.santi.bed.sim.KeysTest" name="B3 AC-33 the lounge preset reads Lounge">' "$T/pass/out/0.1.40-sim/junit.xml" \
   || { echo "  FAIL junit.xml"; FAILED=1; }
 [[ -f $T/pass/out/0.1.40-sim/bed-sim-1.mp4 ]] || { echo "  FAIL video not pulled"; FAILED=1; }
 check "sim suite: a failing test gives FAIL"      "$(FAKE_INSTRUMENT=fail sim fail)" 1 fail
-grep -q 'STOP at +14980 ms' "$T/fail.out" || { echo "  FAIL failure message not shown"; FAILED=1; }
+grep -q 'only 24 keys found' "$T/fail.out" && grep -q 'tests: 45  passed: 8  failed: 37' "$T/fail.out" || { echo "  FAIL failure message not shown"; FAILED=1; }
 check "sim suite: a locked phone is refused"      "$(FAKE_LOCKED=1 sim locked)" 2 locked
 check "hold: a full hold"                         "$(hold holdok)" 0 holdok
 grep -q 'VERDICT: held all the way' "$T/holdok.out" || { echo "  FAIL hold verdict"; tail -5 "$T/holdok.out"; FAILED=1; }
 check "hold: a broken hold runs"                  "$(FAKE_HOLD_BREAK_MS=2000 hold holdbad)" 0 holdbad
 grep -q 'VERDICT: the hold broke' "$T/holdbad.out" || { echo "  FAIL broken hold not detected"; tail -5 "$T/holdbad.out"; FAILED=1; }
+R=$(awk -f device/lib/hold-report.awk device/test/fixtures/a06-sim-v0.1.40-logcat.txt)
+if [[ $(grep -c 'frames' <<<"$R") == 32 && $(grep -c '35s  frames 100  span  29.70 s' <<<"$R") == 8 ]]; then echo "  ok   hold report reads the real A06 logcat"
+else echo "  FAIL hold report on the real A06 logcat:"; head -5 <<<"$R"; FAILED=1; fi
 exit $FAILED

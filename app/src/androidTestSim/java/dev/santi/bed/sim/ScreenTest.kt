@@ -7,6 +7,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
+import bed.core.BedCommand
+import bed.core.Kind
 import dev.santi.bed.MainActivity
 import org.junit.Before
 import org.junit.Rule
@@ -31,7 +33,10 @@ class ScreenTest {
         val keys = rule.onAllNodes(SemanticsMatcher("tagged key") {
             it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("key_") == true
         }, useUnmergedTree = true).fetchSemanticsNodes()
-        assertTrue(keys.size >= 30, "only ${keys.size} keys found")
+        // 8 hold keys, 7 presets/memory/light, 8 massage keys, PARAR = 24 (v0.1.40 expected >= 30: test bug).
+        val expected = BedCommand.entries.filter { it.kind != Kind.STOP }.map { "key_${it.name}" }.toSet() + "key_STOP_ALL"
+        val found = keys.map { it.config[SemanticsProperties.TestTag] }.toSet()
+        assertTrue(found == expected, "keys missing: ${expected - found}, unexpected: ${found - expected}")
         val stop = keys.first { it.config[SemanticsProperties.TestTag] == "key_STOP_ALL" }.boundsInRoot
         for (k in keys) {
             val r = k.boundsInRoot
