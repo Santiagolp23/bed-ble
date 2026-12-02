@@ -48,6 +48,12 @@ class BedController(
     /** The action in progress (motor held or one-shot waiting for its STOP), else null. */
     val active: BedCommand? get() = current
 
+    /** Something is in progress: a motor held, a one-shot or a release STOP pending. */
+    val busy: Boolean get() = TODO()
+
+    /** PARAR: STOP now; with [massageOff], also the absolute all-massage-off frame, then STOP. */
+    fun stopAll(massageOff: Boolean): Unit = TODO()
+
     fun press(cmd: BedCommand) {
         if (cmd.kind == Kind.STOP) return cancel()
         if (current != null || stopOwed) {
