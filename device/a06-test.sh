@@ -89,8 +89,9 @@ done
 ok "connected"
 
 # ---------------------------------------------------------------- log helpers
-# Log lines (-v epoch): "<epoch.sss> <pid> <tid> I <Tag>: <msg>". Helpers read lines after a line number.
-lines_after() { tail -n +"$(($1 + 1))" "$LOG" | tr -d '\r'; }
+# Log lines (-v epoch): "<spaces><epoch.sss> <pid> <tid> I <Tag><padding>: <msg>\r". logcat pads short tags
+# ("I BedUi   : tap=..."), so every reader goes through lines_after, which drops the CR and the padding.
+lines_after() { tail -n +"$(($1 + 1))" "$LOG" | tr -d '\r' | sed -E 's/ I (Bed[A-Za-z]+) *: / I \1: /'; }
 # Last state line shown by the app with source BED, after line $1: "on=.. min=.. timer=.. mode=.. head=.. foot=.."
 last_bed_state() { lines_after "$1" | grep 'BedUi: state ' | grep 'src=BED' | tail -1 | sed 's/.*BedUi: state \(.*\) src=BED.*/\1/'; }
 # Last decoded reply after line $1, converted to the same fields as BedUi (minutes rounded up).
@@ -179,8 +180,8 @@ step timer-30  "$DESC_TIMER"     '[[ $on == 1 && $timer == 30 ]]'
 step timer-off "$DESC_TIMER"     '[[ $on == 0 ]]'
 step head-up   "$DESC_HEAD_UP"   '[[ $on == 1 && $head -ge 1 ]]'
 step foot-up   "$DESC_FOOT_UP"   '[[ $on == 1 && $foot -ge 1 ]]'
-EXPECT_MODE=$((LAST_MODE % 3 + 1))
-step mode-next "$DESC_MODE_NEXT" '[[ $on == 1 && $mode == '"$EXPECT_MODE"' ]]'
+# The bed's mode range is not known (it went 3 -> 4 on 2026-12-01): only require that it changed.
+step mode-next "$DESC_MODE_NEXT" '[[ $on == 1 && $mode != '"$LAST_MODE"' ]]'
 step parar-1   "$DESC_STOP"      '[[ $on == 0 ]]'
 step parar-2   "$DESC_STOP"      '[[ $on == 0 ]]'
 

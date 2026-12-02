@@ -23,8 +23,9 @@ object MassagePredict {
             BedCommand.MASSAGE_FOOT_UP -> (if (on) status else started(status)).copy(foot = (status.foot ?: 0) + 1)
             BedCommand.MASSAGE_HEAD_DOWN -> status.copy(head = ((status.head ?: 0) - 1).coerceAtLeast(0))
             BedCommand.MASSAGE_FOOT_DOWN -> status.copy(foot = ((status.foot ?: 0) - 1).coerceAtLeast(0))
-            BedCommand.MASSAGE_MODE_NEXT -> status.copy(mode = (status.mode ?: 1) % 3 + 1)
-            BedCommand.MASSAGE_MODE_PREV -> status.copy(mode = ((status.mode ?: 1) + 1) % 3 + 1)
+            // The mode range is unknown (the bed went 3 -> 4): step by one, never below 1 (spec 005 A-17).
+            BedCommand.MASSAGE_MODE_NEXT -> status.copy(mode = (status.mode ?: 1) + 1)
+            BedCommand.MASSAGE_MODE_PREV -> status.copy(mode = ((status.mode ?: 1) - 1).coerceAtLeast(1))
             else -> status
         }
     }

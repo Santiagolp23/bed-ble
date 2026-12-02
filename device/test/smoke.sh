@@ -10,6 +10,7 @@ run() { FAKE_DIR="$T/$1" ADB="$PWD/device/test/fake-adb" OUT_ROOT="$T/$1/out" ST
 FAILED=0
 check() { if [[ $2 == "$3" ]]; then echo "  ok   $1"; else echo "  FAIL $1 (exit $2, want $3)"; tail -15 "$T/$4.out"; FAILED=1; fi; }
 mkdir -p "$T/pass" "$T/locked" "$T/wrong" "$T/slow"
+# AC-28: replaying the real A06 run (padded tags, CR line ends, real dump) must PASS; broken runs must fail.
 check "a healthy run passes"                "$(run pass)" 0 pass
 grep -q "RESULT: PASS" "$T/pass.out" || { echo "  FAIL no PASS line"; FAILED=1; }
 [[ ! -e $T/pass/WRONG_KEY_TOUCHED ]] || { echo "  FAIL the test pressed a non-massage key: $(cat "$T/pass/WRONG_KEY_TOUCHED")"; FAILED=1; }
