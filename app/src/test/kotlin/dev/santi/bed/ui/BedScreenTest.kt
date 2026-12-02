@@ -5,7 +5,7 @@ import android.graphics.Color
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.view.drawToBitmap
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
@@ -46,22 +46,22 @@ class BedScreenTest {
     fun `AC-3 connected - holding Head up presses HEAD_UP and lifting releases it`() {
         show(UiState(link = LinkState.CONNECTED))
         shot("01-connected")
-        rule.onAllNodesWithText(str(R.string.btn_up))[0].performTouchInput { down(center); up() }
+        rule.onNodeWithTag("key_HEAD_UP").performTouchInput { down(center); up() }
         assertEquals(listOf("press HEAD_UP", "release HEAD_UP"), actions.calls)
     }
 
     @Test
-    fun `AC-4 the STOP button calls stop on touch down, even when not connected`() {
+    fun `AC-4 PARAR calls stopAll on touch down, even when not connected`() {
         show(UiState(link = LinkState.NOT_FOUND))
         shot("02-not-found")
         rule.onNodeWithText(str(R.string.btn_stop)).performTouchInput { down(center) }
-        assertEquals(listOf("stop"), actions.calls)
+        assertEquals(listOf("stopAll"), actions.calls)
     }
 
     @Test
     fun `controls do nothing while not connected`() {
         show(UiState(link = LinkState.REFUSED))
-        rule.onAllNodesWithText(str(R.string.btn_up))[0].performTouchInput { down(center); up() }
+        rule.onNodeWithTag("key_HEAD_UP").performTouchInput { down(center); up() }
         assertEquals(emptyList(), actions.calls)
     }
 
@@ -79,7 +79,7 @@ class BedScreenTest {
         show(UiState(link = LinkState.NOT_FOUND))
         rule.waitForIdle()
         val bmp = rule.activity.window.decorView.drawToBitmap()
-        val labels = listOf(R.string.section_move, R.string.row_head, R.string.hint_hold, R.string.msg_not_found)
+        val labels = listOf(R.string.section_positions, R.string.col_head, R.string.massage_source_app, R.string.msg_not_found)
         for (id in labels) {
             val b = rule.onNodeWithText(str(id)).fetchSemanticsNode().boundsInWindow
             var bright = 0

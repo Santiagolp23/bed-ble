@@ -1,9 +1,27 @@
 package bed.core
 
+/**
+ * What the app knows about massage from what it sent itself (no reply decoding).
+ * Starts unknown on every connection: the remote or the timer may have changed it.
+ */
 class MassageModel {
-    val on: Boolean? get() = TODO()
-    val knownOff: Boolean get() = TODO()
-    fun onSent(cmd: BedCommand): Unit = TODO()
-    fun onMassageOff(): Unit = TODO()
-    fun reset(): Unit = TODO()
+    var on: Boolean? = null
+        private set
+
+    val knownOff: Boolean get() = on == false
+
+    fun onSent(cmd: BedCommand) {
+        when {
+            cmd == BedCommand.MASSAGE_TOGGLE -> on = on?.not()
+            cmd.name.startsWith("MASSAGE_") -> on = null // intensity/timer/mode keys may start it
+        }
+    }
+
+    fun onMassageOff() {
+        on = false
+    }
+
+    fun reset() {
+        on = null
+    }
 }

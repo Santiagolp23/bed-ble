@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Rewrites the string table in COPY.md from app/src/main/res/values/strings.xml (keeps the text around it).
+# Run after changing strings.xml; checks/lib/copy-sync.sh (fast tier) fails until you do.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+python3 -I - <<'PY'
+import xml.etree.ElementTree as ET, pathlib
+r = ET.parse("app/src/main/res/values/strings.xml").getroot()
+rows = ["| `%s` | %s |" % (e.get("name"), "".join(e.itertext()).replace('\\"', '"').replace("|", "\\|"))
+        for e in r if e.tag == "string"]
+p = pathlib.Path("COPY.md"); s = p.read_text()
+head = s[:s.index("| key | text |")]
+rest = s[s.index("| key | text |"):]
+tail = rest[rest.index("\n\n"):] if "\n\n" in rest else "\n"
+p.write_text(head + "| key | text |\n|-----|------|\n" + "\n".join(rows) + tail)
+PY

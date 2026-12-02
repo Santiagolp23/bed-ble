@@ -85,8 +85,8 @@ class StopAllTest {
     @Test
     fun `AC-10 pressing PARAR twice keeps massage off and never toggles`() {
         assertStopAllSequence(1000)
-        assertStopAllSequence(5000)
-        assertStopAllSequence(5100)
+        assertStopAllSequence(62_000)
+        assertStopAllSequence(123_000)
         assertNoToggle()
     }
 

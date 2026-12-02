@@ -29,31 +29,55 @@ You own these words. Change the text column, tell me, and I'll update
 | `action_open_settings` | Abrir ajustes |
 | `device_item` | %1$s · %2$s |
 | `action_change_bed` | Cambiar cama |
-| `hint_hold` | Mantén presionado para mover. Suelta para parar. |
-| `section_move` | Movimiento |
-| `section_presets` | Posiciones |
-| `section_massage` | Masaje |
-| `row_head` | Cabeza |
-| `row_foot` | Pies |
-| `row_both` | Cabeza y pies |
-| `row_tilt` | Inclinación de cabeza |
-| `btn_up` | ▲ Subir |
-| `btn_down` | ▼ Bajar |
-| `preset_flat` | Plana |
-| `preset_zero_g` | Gravedad cero |
-| `preset_lounge` | Descanso |
-| `preset_tv` | TV/PC |
-| `preset_anti_snore` | Antirronquido |
-| `preset_memory` | Memoria |
-| `btn_light` | Luz |
-| `massage_toggle` | Encender/apagar |
-| `massage_timer` | Temporizador |
-| `massage_head_up` | Cabeza + |
-| `massage_head_down` | Cabeza − |
-| `massage_foot_up` | Pies + |
-| `massage_foot_down` | Pies − |
-| `massage_mode_prev` | ◀ Modo |
-| `massage_mode_next` | Modo ▶ |
+| `section_positions` | POSICIONES |
+| `section_massage` | MASAJE |
+| `key_memory` | M |
+| `desc_memory` | Memoria |
+| `desc_light` | Luz |
+| `col_head` | Cabeza |
+| `col_tilt` | Inclinar |
+| `col_foot` | Pies |
+| `col_both` | Ambos |
+| `desc_head_up` | Subir cabeza |
+| `desc_head_down` | Bajar cabeza |
+| `desc_tilt_up` | Subir inclinación de cabeza |
+| `desc_tilt_down` | Bajar inclinación de cabeza |
+| `desc_foot_up` | Subir pies |
+| `desc_foot_down` | Bajar pies |
+| `desc_both_up` | Subir cabeza y pies |
+| `desc_both_down` | Bajar cabeza y pies |
+| `key_zero_g` | ZG |
+| `desc_zero_g` | Gravedad cero |
+| `key_flat` | PLANA |
+| `desc_flat` | Plana |
+| `key_anti_snore` | zzz |
+| `desc_anti_snore` | Antirronquido |
+| `key_lounge` | Descanso |
+| `key_tv` | TV/PC |
+| `led_10` | 10 MIN |
+| `led_20` | 20 MIN |
+| `led_30` | 30 MIN |
+| `massage_head` | CABEZA |
+| `massage_timer` | TIEMPO |
+| `massage_foot` | PIES |
+| `massage_onoff` | ON/OFF |
+| `massage_mode` | MODO |
+| `desc_massage_head_up` | Masaje de cabeza más fuerte |
+| `desc_massage_head_down` | Masaje de cabeza más suave |
+| `desc_massage_foot_up` | Masaje de pies más fuerte |
+| `desc_massage_foot_down` | Masaje de pies más suave |
+| `desc_massage_timer` | Tiempo de masaje: 10, 20 o 30 minutos |
+| `desc_massage_toggle` | Encender o apagar el masaje |
+| `desc_massage_mode_prev` | Modo de masaje anterior |
+| `desc_massage_mode_next` | Modo de masaje siguiente |
+| `massage_state_on` | encendido |
+| `massage_state_off` | apagado |
+| `massage_state_unknown` | ¿? |
+| `massage_source_app` | Estado según la app (la cama aún no lo confirma) |
+| `massage_source_bed` | Estado leído de la cama |
+| `confirm_forget` | ¿Olvidar esta cama y buscar otra? |
+| `action_forget_yes` | Sí, olvidar |
+| `action_forget_no` | No |
 | `btn_stop` | PARAR |
 
 Download page (`site/index.html`): title "Cama: instalar la app", the install steps and the link text.

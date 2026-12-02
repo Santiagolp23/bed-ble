@@ -19,6 +19,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
+import bed.core.BedChooser
 import bed.core.FrameSink
 import bed.core.ScanPacer
 import dev.santi.bed.BedPrefs
@@ -36,6 +37,8 @@ private const val RETRY_MS = 3_000L
 private const val RELEASE_DELAY_MS = 150L
 // Android silently drops scans after 5 starts in 30 s; keep starts at least this far apart.
 private const val MIN_SCAN_GAP_MS = 6_500L
+// With no saved bed, a lone "Smartbed…" seen for this long is chosen without asking.
+private const val AUTO_PICK_MS = 4_000L
 
 fun hasBlePermissions(ctx: Context): Boolean =
     listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
@@ -54,6 +57,7 @@ class BleLink(
     private val onState: (LinkState) -> Unit,
     private val onFound: (List<FoundBed>) -> Unit,
     private val onLinkLost: () -> Unit,
+    private val onNotify: (ByteArray) -> Unit = {},
 ) : FrameSink {
     private val adapter: BluetoothAdapter? = ctx.getSystemService(BluetoothManager::class.java)?.adapter
     private var gatt: BluetoothGatt? = null
@@ -69,6 +73,8 @@ class BleLink(
     private val retry = Runnable { start() }
     private val connectTimeout = Runnable { onConnectFailed() }
     private val release = Runnable { closeGatt() }
+    private val readyFallback = Runnable { if (gatt != null && writeChar != null && !isReady) markReady() }
+    private val autoPick = Runnable { BedChooser.autoPick(found.keys.toList())?.let(::choose) }
 
     fun setForeground(value: Boolean) {
         foreground = value
@@ -175,7 +181,11 @@ class BleLink(
         onFound(emptyList())
         onState(LinkState.CHOOSING)
         // name-prefix filters don't exist in ScanFilter; we filter in onScanResult
-        pacer.begin(timeoutMs = null, start = { startScan(null) })
+        pacer.begin(timeoutMs = null, start = {
+            startScan(null)
+            handler.removeCallbacks(autoPick)
+            handler.postDelayed(autoPick, AUTO_PICK_MS)
+        })
     }
 
     private fun scanForSaved(address: String) {
@@ -194,6 +204,7 @@ class BleLink(
 
     /** Stops the running scan and drops any deferred one and its timeout. */
     private fun stopScan() {
+        handler.removeCallbacks(autoPick)
         pacer.cancel()
         stopHardwareScan()
     }
@@ -253,21 +264,46 @@ class BleLink(
             val char = service?.getCharacteristic(NUS_WRITE)
             if (status != BluetoothGatt.GATT_SUCCESS || char == null) return onConnectFailed()
             writeChar = char
-            enableNotify(g, service.getCharacteristic(NUS_NOTIFY))
-            handler.removeCallbacks(connectTimeout)
-            isReady = true
-            onState(LinkState.CONNECTED)
+            // Report CONNECTED once the subscription write is done: one GATT operation at a time.
+            if (enableNotify(g, service.getCharacteristic(NUS_NOTIFY))) {
+                handler.postDelayed(readyFallback, 1_500) // in case the write is never acknowledged
+            } else {
+                markReady()
+            }
+        }
+
+        override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
+            if (g == gatt && !isReady && descriptor.uuid == CCCD) markReady()
+        }
+
+        override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
+            if (g == gatt && c.uuid == NUS_NOTIFY) onNotify(value.copyOf())
+        }
+
+        @Deprecated("Android 12 delivers notifications here")
+        @Suppress("DEPRECATION")
+        override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && g == gatt && c.uuid == NUS_NOTIFY) {
+                c.value?.let { onNotify(it.copyOf()) }
+            }
         }
     }
 
-    /** The official app subscribes to 6e400003; we do the same and ignore what arrives. */
+    private fun markReady() {
+        handler.removeCallbacks(readyFallback)
+        handler.removeCallbacks(connectTimeout)
+        isReady = true
+        onState(LinkState.CONNECTED)
+    }
+
+    /** Subscribe to 6e400003 (status replies), like the official app. False if there's nothing to subscribe to. */
     @Suppress("DEPRECATION")
-    private fun enableNotify(g: BluetoothGatt, notify: BluetoothGattCharacteristic?) {
-        val desc = notify?.getDescriptor(CCCD) ?: return
+    private fun enableNotify(g: BluetoothGatt, notify: BluetoothGattCharacteristic?): Boolean {
+        val desc = notify?.getDescriptor(CCCD) ?: return false
         g.setCharacteristicNotification(notify, true)
         val value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            g.writeDescriptor(desc, value)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            g.writeDescriptor(desc, value) == BluetoothStatusCodes.SUCCESS
         } else {
             desc.value = value
             g.writeDescriptor(desc)

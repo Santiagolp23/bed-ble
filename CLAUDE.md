@@ -10,7 +10,10 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
 - `app/` Android: `ble/BleLink.kt` (scan, GATT, write-without-response; one thread), `BedViewModel.kt`
   (posts every call to that thread), `MainActivity.kt` (STOP on pause/focus loss, release link on stop),
   `ui/` (Compose; `HoldButton` sends STOP on lift or any cancel).
-- UI text: only `app/src/main/res/values/strings.xml`, mirrored in `COPY.md` (owner owns it).
+- UI text: only `app/src/main/res/values/strings.xml`, mirrored in `COPY.md` (owner owns it); `checks/copy-gen`
+  rewrites COPY.md's table after a strings change.
+- Massage: `MassageModel` (what we sent), `StatusPoller` (`00b0` every 2 s, never while busy), `StatusDecoder`
+  (claims nothing until `VERIFIED`; the hub decodes replies from `adb logcat -s BedNotify`). PARAR = `stopAll`.
 - `site/` download page; `checks/publish` copies the APK there and to `/mnt/shared/bed/` and (re)starts
   `preview-bed` on port 8740 → `http://pc:8740/`.
 - Signing: `keystore/debug.keystore` (public debug key, password `android`), committed on purpose so updates
