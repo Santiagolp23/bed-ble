@@ -63,3 +63,9 @@
 
 ## 2026-12-01 iter/007-device-sim-fixes round 2
 - CLAUDE.md: the gotcha 'No phone or Bluetooth here; the hub tests on the A06 via ADB' was dropped. Nothing else in the file states that the box has no phone or Bluetooth.
+
+## 2026-12-01 iter/009-positions-cap60 round 1
+- HoldQueries: the pending query isn't cancelled on release. If a new motor hold starts within 150 ms of the last frame, the old query fires during the new hold. That's harmless, and the 1 s spacing still holds.
+- FakeBed.receive: unrecognised frames (UNKNOWN hex) also stop a moving preset, because `cmd` is null for them. AC-38 doesn't say what should happen in this case.
+- BedViewModel.sendQuery: the comment 'Queries are skipped while a motor is held' is now partly out of date, since HoldQueries sends queries during holds.
+- A-25 (whether the real box tolerates a status query between motor frames during a hold) is still unverified on the real bed. Hold-time queries go to the real BleLink with no flag to turn them off if the box misbehaves.
