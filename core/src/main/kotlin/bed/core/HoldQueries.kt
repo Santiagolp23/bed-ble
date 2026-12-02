@@ -15,6 +15,8 @@ class HoldQueries(
 ) {
     private var lastAt: Long? = null
 
+    fun onStop(): Unit = TODO()
+
     fun onMotorFrame() {
         val now = scheduler.now()
         val last = lastAt
