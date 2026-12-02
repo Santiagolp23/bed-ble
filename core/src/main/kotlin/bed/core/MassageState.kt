@@ -83,6 +83,9 @@ class MassageState(
         show(reply, Source.BED, pendingKey = null)
     }
 
+    /** Polling resumes after a pause the app chose (a motor hold): that silence is not the bed's fault. */
+    fun restartSilence(): Unit = TODO()
+
     /** Re-evaluate staleness; call it on every poll tick. */
     fun tick() {
         val since = lastReplyAt ?: createdAt
