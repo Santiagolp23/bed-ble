@@ -34,4 +34,6 @@ if [[ $(ls -d "$T"/two/out/0.1.40-sim/*/ | wc -l) == 2 && -d $(ls -d "$T"/two/ou
 else echo "  FAIL runs share a folder: $(ls "$T"/two/out/0.1.40-sim/)"; FAILED=1; fi
 if grep -q 'window_animation_scale 0' "$T/pass/settings.log" && grep -q 'window_animation_scale 1.0' "$T/pass/settings.log"; then
   echo "  ok   animations off during the run, restored after"; else echo "  FAIL animation settings: $(cat "$T/pass/settings.log")"; FAILED=1; fi
+[[ ! -e $T/pass/FOLLOWED_LOGCAT ]] && echo "  ok   no background adb logcat left running" || { echo "  FAIL a06-sim-test.sh started a follow-mode logcat"; FAILED=1; }
+grep -q 'font_scale' "$T/pass/settings.log" && echo "  ok   font size restored at the end" || { echo "  FAIL font_scale not restored"; FAILED=1; }
 exit $FAILED

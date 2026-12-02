@@ -9,6 +9,7 @@
 - PARAR stops a moving preset on the real bed (you saw it); the simulated bed now behaves the same.
 - Two failing phone tests were test problems (a touch the system refused, taps lost while the screen animated); fixed.
 - To check on the real bed (hub, short): does asking for the position during a hold disturb the movement? (A-25)
+- Hub test of v0.1.52: holds all fine; the final number came late and big fonts split words; fixed in spec 010.
 
 ## 1. Problem and user
 - Owner decisions after v0.1.47: 60 s cap; see the bed's position. Hub run: 2 test failures.

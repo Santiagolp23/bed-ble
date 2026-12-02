@@ -51,6 +51,13 @@ class FakeBed(
     @Volatile var light: Boolean = false
         private set
 
+    /** Positions in the bed's raw units, exactly as the next status reply will carry them. */
+    val rawPositions: BedPositions
+        @Synchronized get() {
+            advance(scheduler.now())
+            return BedPositions(rawHead(), rawFoot())
+        }
+
     @Synchronized
     private fun position(m: Motor): Double {
         advance(scheduler.now())

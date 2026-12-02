@@ -11,11 +11,26 @@ class HoldQueries(
     private val holding: () -> Boolean,
     private val periodMs: Long = 1_000,
     private val offsetMs: Long = 150,
+    private val afterStopMs: Long = 200,
     private val sendQuery: () -> Unit,
 ) {
     private var lastAt: Long? = null
 
-    fun onStop(): Unit = TODO()
+    private var stopQueryPending = false
+
+    /**
+     * After any STOP (release, slide-off, PARAR, cap): one query [afterStopMs] later so the final position shows
+     * at once instead of at the next periodic poll (hub v0.1.52: 0.5-1.6 s late, 49 -> 52). Several STOPs close
+     * together give one query.
+     */
+    fun onStop() {
+        if (stopQueryPending) return
+        stopQueryPending = true
+        scheduler.schedule(afterStopMs) {
+            stopQueryPending = false
+            sendQuery()
+        }
+    }
 
     fun onMotorFrame() {
         val now = scheduler.now()

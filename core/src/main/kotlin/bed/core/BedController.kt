@@ -130,6 +130,7 @@ class BedController(
     private fun sendFrame(frame: ByteArray, isStop: Boolean): Boolean {
         try {
             sink.send(frame)
+            if (isStop) onStopSent()
             return true
         } catch (e: Exception) {
             reset()

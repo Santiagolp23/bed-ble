@@ -102,7 +102,13 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
     )
     private val tx = TrackingSink(link)
     private val controller: BedController =
-        BedController(tx, scheduler, onMotorFrame = { if (Links.HOLD_QUERIES) holdQueries.onMotorFrame() }, listener = ::onEvent)
+        BedController(
+            tx,
+            scheduler,
+            onMotorFrame = { if (Links.HOLD_QUERIES) holdQueries.onMotorFrame() },
+            onStopSent = { holdQueries.onStop() },
+            listener = ::onEvent,
+        )
 
     /** Positions keep updating during a hold: one query a second, between motor frames (spec 009). */
     private val holdQueries = HoldQueries(scheduler, holding = { controller.active?.kind == Kind.MOTOR }, sendQuery = ::sendQuery)

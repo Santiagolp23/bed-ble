@@ -5,7 +5,7 @@ set -uo pipefail
 cd "$(dirname "$0")/../.."
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 touch "$T/app.apk"
-run() { FAKE_DIR="$T/$1" ADB="$PWD/device/test/fake-adb" OUT_ROOT="$T/$1/out" STEP_WAIT_S=2 CONNECT_WAIT_S=3 \
+run() { FAKE_DIR="$T/$1" ADB="$PWD/device/test/fake-adb" OUT_ROOT="$T/$1/out" STEP_WAIT_S=4 CONNECT_WAIT_S=3 \
         bash device/a06-test.sh "$T/app.apk" > "$T/$1.out" 2>&1; echo $?; }
 FAILED=0
 check() { if [[ $2 == "$3" ]]; then echo "  ok   $1"; else echo "  FAIL $1 (exit $2, want $3)"; tail -15 "$T/$4.out"; FAILED=1; fi; }

@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +41,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -90,8 +93,13 @@ private fun Content(ui: UiState, vm: BedActions) {
         } else {
             LinkHelp(ui, vm)
             ui.message?.let { Notice(stringResource(it), onDismiss = vm::dismissMessage) }
-            PositionsPanel(ui, connected, vm)
-            MassagePanel(ui, connected, vm)
+            // Key labels stop growing at Android font size 1.0: at 1.15-1.3 they split or were cut on the A06
+            // (hub v0.1.52); the status line and help texts above still follow the phone's setting.
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1f))) {
+                PositionsPanel(ui, connected, vm)
+                MassagePanel(ui, connected, vm)
+            }
         }
         StopButton(
             stringResource(R.string.btn_stop),

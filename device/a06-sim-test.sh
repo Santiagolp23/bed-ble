@@ -62,13 +62,18 @@ declare -A ANIM_WAS
 for k in "${ANIM_KEYS[@]}"; do ANIM_WAS[$k]=$(sh_ settings get global "$k"); sh_ settings put global "$k" 0; done
 restore_anim() { for k in "${ANIM_KEYS[@]}"; do v=${ANIM_WAS[$k]}; [[ $v == null || -z $v ]] && v=1; sh_ settings put global "$k" "$v"; done; }
 
+# No background `adb logcat`: in Git Bash `kill` does not stop adb.exe, so logs leaked into the next run and
+# adb processes piled up (hub v0.1.52, 14 left). Clear and enlarge the buffer now, dump it once at the end.
+adb logcat -G 16M >/dev/null 2>&1
 adb logcat -c
-adb logcat -v epoch -s BedSim:I BedUi:I BedNotify:I TestRunner:I > "$OUT/logcat.txt" 2>/dev/null &
-LOGCAT_PID=$!
+FONT_WAS=$(sh_ settings get system font_scale)
 # Screen recording in 3-minute segments until the suite ends.
 ( n=0; while :; do n=$((n + 1)); sh_ screenrecord --time-limit 180 "/sdcard/bed-sim-$n.mp4" >/dev/null 2>&1 || break; done ) &
 REC_PID=$!
-cleanup() { kill "$LOGCAT_PID" "$REC_PID" 2>/dev/null; sh_ pkill -INT screenrecord >/dev/null 2>&1; restore_anim; }
+cleanup() {
+  kill "$REC_PID" 2>/dev/null; sh_ pkill -INT screenrecord >/dev/null 2>&1; restore_anim
+  [[ -n $FONT_WAS && $FONT_WAS != null ]] && sh_ settings put system font_scale "$FONT_WAS"  # ScreenTest changes it
+}
 trap cleanup EXIT
 
 echo "== running the on-device suite (${CLASS:-all classes, about 8 minutes})"
@@ -78,6 +83,7 @@ adb shell am instrument "${ARGS[@]}" "$RUNNER" | tr -d '\r' | tee "$OUT/instrume
   awk '/^INSTRUMENTATION_STATUS: test=/ { t = substr($0, 30) }  # after "INSTRUMENTATION_STATUS: test="
        /^INSTRUMENTATION_STATUS_CODE: / { c = $2 + 0; if (c == 0) print "  ok   " t; else if (c < 0) print "  FAIL " t; fflush() }'
 cleanup; trap - EXIT; sleep 3
+adb logcat -d -v epoch -s BedSim:I BedUi:I BedNotify:I TestRunner:I > "$OUT/logcat.txt" 2>/dev/null
 for f in $(sh_ ls /sdcard/ | grep '^bed-sim-[0-9]*\.mp4$'); do adb pull "/sdcard/$f" "$(winpath "$OUT/$f")" >/dev/null 2>&1; sh_ rm "/sdcard/$f"; done
 
 {
