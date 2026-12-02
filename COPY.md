@@ -29,11 +29,13 @@ You own these words. Change the text column, tell me, and I'll update
 | `action_open_settings` | Abrir ajustes |
 | `device_item` | %1$s · %2$s |
 | `action_change_bed` | Cambiar cama |
-| `section_positions` | POSICIONES |
-| `section_massage` | MASAJE |
-| `key_memory` | M |
+| `section_positions` | Posiciones |
+| `section_massage` | Masaje |
+| `key_memory` | Memoria |
 | `desc_memory` | Memoria |
-| `desc_light` | Luz |
+| `key_light` | Luz |
+| `key_up` | Subir |
+| `key_down` | Bajar |
 | `col_head` | Cabeza |
 | `col_tilt` | Inclinar |
 | `col_foot` | Pies |
@@ -46,22 +48,22 @@ You own these words. Change the text column, tell me, and I'll update
 | `desc_foot_down` | Bajar pies |
 | `desc_both_up` | Subir cabeza y pies |
 | `desc_both_down` | Bajar cabeza y pies |
-| `key_zero_g` | ZG |
+| `key_zero_g` | Gravedad cero |
 | `desc_zero_g` | Gravedad cero |
-| `key_flat` | PLANA |
+| `key_flat` | Plana |
 | `desc_flat` | Plana |
-| `key_anti_snore` | zzz |
+| `key_anti_snore` | Antirronquido |
 | `desc_anti_snore` | Antirronquido |
 | `key_lounge` | Descanso |
 | `key_tv` | TV/PC |
-| `led_10` | 10 MIN |
-| `led_20` | 20 MIN |
-| `led_30` | 30 MIN |
-| `massage_head` | CABEZA |
-| `massage_timer` | TIEMPO |
-| `massage_foot` | PIES |
-| `massage_onoff` | ON/OFF |
-| `massage_mode` | MODO |
+| `led_10` | 10 min |
+| `led_20` | 20 min |
+| `led_30` | 30 min |
+| `massage_head` | Cabeza |
+| `massage_timer` | Temporizador |
+| `massage_foot` | Pies |
+| `massage_onoff` | Encender/apagar |
+| `massage_mode` | Modo |
 | `desc_massage_head_up` | Masaje de cabeza más fuerte |
 | `desc_massage_head_down` | Masaje de cabeza más suave |
 | `desc_massage_foot_up` | Masaje de pies más fuerte |
