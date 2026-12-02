@@ -27,3 +27,7 @@
 - PararPolicy.sendMassageOff still takes a `model` parameter it never uses. It is harmless, but someone could later read it as a signal to use.
 - checks/review: NOREVIEW now leaves out /src/test/ paths, so Kotlin tests no longer reach the reviewer. That is a process change, not a code defect.
 - BleLink.closeGatt now removes readyFallback, which fixes the round-1 note about a stale fallback marking a later connection ready.
+
+## 2026-12-01 iter/004-live-status round 1
+- MassageState.kt:56 openQueries only shrinks when a reply arrives, so if replies go missing it keeps growing for the whole connection (it is reset on reconnect).
+- BedViewModel.kt:128 the BedUi log line is printed for every MassageState change, including the PREDICTED one; the device test uses the first 'state' line after a tap as tap->screen, which is the intent, but it does not prove the bed confirmed it (TAP_BED covers that).

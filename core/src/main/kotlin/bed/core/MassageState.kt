@@ -38,9 +38,10 @@ object MassagePredict {
 }
 
 /**
- * Which massage state the screen shows. After a key: the prediction, until a reply to a query sent
- * after that key arrives (a reply answers the oldest query still open; replies to queries sent before
- * the key show the old state and would flicker), or the prediction is older than [pendingMaxMs].
+ * Which massage state the screen shows. After a key: the prediction, until a reply arrives after a query
+ * sent after that key (replies to queries sent before the key show the old state and would flicker; they
+ * arrive within ~130 ms, before the 150 ms post-key query), or the prediction is older than [pendingMaxMs].
+ * Replies are not paired with queries by count: the bed sometimes answers twice and replies can be lost (B-3).
  * No reply for more than [staleMs]: source STALE. [onChange] fires once per change of status or source.
  * Single-threaded, like the rest of bed.core.
  */
@@ -60,27 +61,24 @@ class MassageState(
     private val createdAt = clock()
     private var lastReplyAt: Long? = null
     private var keyAt: Long? = null // a prediction is waiting for its confirmation
-    private var keySeq = -1L
-    private var seq = 0L // orders queries and keys
-    private val openQueries = ArrayDeque<Long>()
+    private var queriedAfterKey = false
 
     fun onKey(cmd: BedCommand) = predict(MassagePredict.after(status, cmd))
 
     fun onAllOff() = predict(MassagePredict.allOff(status))
 
     fun onQuerySent() {
-        openQueries.addLast(seq++)
+        if (keyAt != null) queriedAfterKey = true
     }
 
     fun onReply(reply: MassageStatus) {
         val now = clock()
         lastReplyAt = now
-        val answers = openQueries.removeFirstOrNull()
         if (reply == MassageStatus.UNKNOWN) return
         val pendingSince = keyAt
-        val preKey = answers != null && answers < keySeq
-        if (pendingSince != null && preKey && now - pendingSince <= pendingMaxMs) return
+        if (pendingSince != null && !queriedAfterKey && now - pendingSince <= pendingMaxMs) return
         keyAt = null
+        queriedAfterKey = false
         show(reply, Source.BED)
     }
 
@@ -92,7 +90,7 @@ class MassageState(
 
     private fun predict(next: MassageStatus) {
         keyAt = clock()
-        keySeq = seq++
+        queriedAfterKey = false
         if (next.on != null) show(next, Source.PREDICTED) // from unknown there is nothing to predict
     }
 

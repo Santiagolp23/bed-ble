@@ -40,8 +40,9 @@
   From UNKNOWN: unchanged (UNKNOWN).
 
 ### AC-22: Which state is shown
-- `MassageState` shows the prediction right after a key; replies to queries sent before that key are ignored;
-  the first reply to a query sent after the key replaces it; a prediction older than 1500 ms gives way to any reply.
+- `MassageState` shows the prediction right after a key; replies are ignored until a query has been sent after
+  that key, and the first reply after such a query replaces it (no pairing by count: the bed may answer twice
+  or lose a reply, B-3); a prediction older than 1500 ms gives way to any reply.
   No reply for more than 5000 ms → source STALE. Its `onChange` callback fires once per change of what is shown
   (the BedUi log line), not for identical replies.
 
