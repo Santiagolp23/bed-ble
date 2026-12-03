@@ -61,7 +61,7 @@
 | HEAD_UP+BOTH_UP | 05 | HEAD_DOWN+BOTH_DOWN | 0a | FOOT_DOWN+BOTH_UP | 01 | BOTH_DOWN+TILT_UP | 1a |
 | HEAD_UP+BOTH_DOWN | 08 | HEAD_DOWN+TILT_UP | 12 | FOOT_DOWN+BOTH_DOWN | 0a | BOTH_DOWN+TILT_DOWN | 2a |
 | HEAD_UP+TILT_UP | 11 | HEAD_DOWN+TILT_DOWN | 22 | FOOT_DOWN+TILT_UP | 18 | TILT_UP+TILT_DOWN | – |
-| HEAD_UP+TILT_DOWN | 21 | FOOT_UP+FOOT_DOWN | – | FOOT_DOWN+TILT_DOWN | 28 | | |
+| HEAD_UP+TILT_DOWN | 21 | FOOT_UP+FOOT_DOWN | – | FOOT_DOWN+TILT_DOWN | 28 | FOOT_UP+BOTH_UP | 05 |
 - Frame = `05 02 00 00 00 <byte> 00`. A single key's frame is unchanged (its table row).
 
 ### AC-55: Opposite directions of one motor cancel
@@ -115,8 +115,8 @@
   `head(raw: Int): Percent`, `foot(raw: Int): Percent`; `data class Percent(val value: Int, val overMax: Boolean)`.
 - `bed.core.MotorBits`: `combine(keys: Collection<BedCommand>): ByteArray?` (null = no bit left; non-motor keys
   ignored), `bits(frame: ByteArray): Int?` (the motor byte, or null if the frame is not a motor/STOP frame),
-  `name(bits: Int): String` (table name if the frame is in the table, else parts joined by `+`, e.g.
-  `HEAD_UP+FOOT_DOWN`; 0 = `STOP`).
+  `name(bits: Int): String` (table name if the frame is in the table, else one part per motor in the order
+  HEAD, FOOT, TILT joined by `+`, e.g. `HEAD_UP+FOOT_DOWN`, 15 = `HEAD_UP+FOOT_UP+TILT_UP`; 0 = `STOP`).
 - `bed.core.BedController`: `add(cmd)` = a second motor key alongside the held one (no held motor: same as
   `press`; already held: no-op; two held: `cancel()`); `held: Set<BedCommand>`; `release(cmd)` of one of two;
   `ControllerEvent.Released(cmd)` when one of two is released. `press(cmd)` keeps pre-empting (AC-7).

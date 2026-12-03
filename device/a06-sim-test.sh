@@ -16,7 +16,8 @@
 #     dev.santi.bed.sim.CutGestureTest  1 min  hub c1b as a real second finger (hold Subir cabeza, pointer 1 on PARAR), CANCEL and a second
 #                                    finger mid-hold, 3 each: STOP <= 100 ms after the cut + a cancel= line
 #     dev.santi.bed.sim.TextFitSelfTest 5 s   the "cut label" check catches a label cut on purpose
-#   Everything: about 12 minutes. summary.txt lists the MEASURE lines (worst cases) and [assumption] WARN lines. Animations are turned off during the run and restored after.
+#     dev.santi.bed.sim.MultiHoldTest  ~4 min  two motor keys at once (spec 013): all 28 pairs, release one, PARAR/preset/3rd finger, 60 s cap
+#   Everything: about 16 minutes. summary.txt lists the MEASURE lines (worst cases) and [assumption] WARN lines. Animations are turned off during the run and restored after.
 #
 # Records the screen (3-minute segments, adb screenrecord's limit) and pulls videos, logcat, the raw
 # instrumentation output and a JUnit XML into /d/exchange/bed/device-proof/<version>-sim/<date-time>[-<classes>]/.

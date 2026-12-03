@@ -28,6 +28,7 @@ val PAIR_TABLE: List<Triple<BedCommand, BedCommand, Int?>> = listOf(
     Triple(HEAD_DOWN, TILT_UP, 0x12),
     Triple(HEAD_DOWN, TILT_DOWN, 0x22),
     Triple(FOOT_UP, FOOT_DOWN, null),
+    Triple(FOOT_UP, BOTH_UP, 0x05),
     Triple(FOOT_UP, BOTH_DOWN, 0x02),
     Triple(FOOT_UP, TILT_UP, 0x14),
     Triple(FOOT_UP, TILT_DOWN, 0x24),

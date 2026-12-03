@@ -81,6 +81,18 @@ class MultiHoldUiTest {
         return bmp.getPixel(((b.left + b.right) / 2).toInt(), b.top.toInt() + 3) == Glow.toArgb()
     }
 
+    /** Screens for the hub (ADR 0025): percent labels flat, half-way and max; two keys held lit. */
+    @Test
+    fun `AC-52 AC-54 screenshots of the percent labels and two held keys`() {
+        positions(0, 12)
+        rule.shot("013-pos-flat")
+        positions(1974, 1153)
+        rule.shot("013-pos-half")
+        show(UiState(link = LinkState.CONNECTED, positions = BedPositions(3948, 2294), held = setOf(BedCommand.HEAD_UP, BedCommand.FOOT_DOWN)))
+        rule.shot("013-pos-max-two-held")
+        assertLabels(100, 100, "max")
+    }
+
     @Test
     fun `AC-52 labels show the percent of the measured range`() {
         positions(1974, 1153)

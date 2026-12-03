@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -23,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bed.core.BedCommand
 import bed.core.MassageStatus
+import bed.core.PositionPercent
 import bed.core.StatusDecoder
 import dev.santi.bed.BedActions
 import dev.santi.bed.R
@@ -66,12 +69,12 @@ fun ColumnScope.PositionsPanel(ui: UiState, enabled: Boolean, vm: BedActions) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         SectionTitle(R.string.section_positions)
         Spacer(Modifier.weight(1f))
-        // Raw position numbers from the bed: the maximum is not known yet, so no bar or percentage (spec 009 A-26).
+        // Percent of the measured range (spec 013 AC-52); the raw numbers stay in the log.
         val p = ui.positions
         val style = Modifier.padding(start = 12.dp)
-        Text(p?.let { stringResource(R.string.pos_head, it.head) } ?: stringResource(R.string.pos_head_unknown),
+        Text(p?.let { stringResource(R.string.pos_head, PositionPercent.head(it.head).value) } ?: stringResource(R.string.pos_head_unknown),
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = style.testTag("pos_head"))
-        Text(p?.let { stringResource(R.string.pos_foot, it.foot) } ?: stringResource(R.string.pos_foot_unknown),
+        Text(p?.let { stringResource(R.string.pos_foot, PositionPercent.foot(it.foot).value) } ?: stringResource(R.string.pos_foot_unknown),
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = style.testTag("pos_foot"))
     }
     KeyRow {
@@ -108,11 +111,15 @@ private fun HoldColumnKeys(col: HoldColumn, ui: UiState, enabled: Boolean, vm: B
         listOf(Triple(col.up, true, col.upDesc), Triple(col.down, false, col.downDesc)).forEach { (cmd, up, desc) ->
             HoldKey(
                 enabled = enabled,
-                active = ui.active == cmd,
+                active = ui.active == cmd || cmd in ui.held,
                 onPress = { vm.press(cmd) },
                 onRelease = { vm.release(cmd) },
                 onCancel = vm::stop,
-                modifier = Modifier.fillMaxWidth().weight(1f).testTag(keyTag(cmd)),
+                // Where the key is, so a second finger's DOWN can be told apart (motor key or not) before Compose.
+                modifier = Modifier.fillMaxWidth().weight(1f).testTag(keyTag(cmd)).onGloballyPositioned {
+                    val r = it.boundsInWindow()
+                    vm.onMotorKeyBounds(cmd, r.left, r.top, r.right, r.bottom)
+                },
                 description = stringResource(desc),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {

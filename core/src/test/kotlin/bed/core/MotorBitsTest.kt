@@ -13,8 +13,8 @@ class MotorBitsTest {
 
     @Test
     fun `AC-54 the test model agrees with the spec table`() {
-        // The spec table lists 27 of the 28 pairs: FOOT_UP+BOTH_UP is not in it (reported, not guessed here).
-        assertEquals(27, PAIR_TABLE.size, "rows copied from the spec table")
+        // All 28 pairs of the 8 motor keys (FOOT_UP+BOTH_UP added to the spec table after the test-writer flagged it).
+        assertEquals(28, PAIR_TABLE.size, "rows copied from the spec table")
         for ((a, b, byte) in PAIR_TABLE) assertEquals(byte, modelBits(listOf(a, b)), "$a+$b")
     }
 

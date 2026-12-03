@@ -6,7 +6,9 @@ package bed.core
  * Used by the "sim" app flavor so the app can be explored and tested on the phone without the real bed.
  *
  * - Motors (0..100, [FULL_TRAVEL_MS] end to end) move only while their frames keep arriving; they stop
- *   [DEADMAN_MS] after the last frame, or at once on STOP ("no key pressed").
+ *   [DEADMAN_MS] after the last frame, or at once on STOP ("no key pressed"). Spec 013: any frame with only motor
+ *   bits ([MotorBits]) is the full key state: each motor whose bit is set moves, a motor whose bit is absent (or with
+ *   both of its bits set) stops at once. Raw positions use the measured range (head 0..3948, foot 12..2294).
  * - Presets travel to a target; any key press stops them (PARAR's massage-off key stopped a preset half-way on
  *   the real bed, Q1); a plain STOP does not (the official app sends STOP 105 ms after every preset).
  * - Massage: the state machine seen in the capture; replies to `00b0` after [replyLatencyMs].
@@ -83,7 +85,8 @@ class FakeBed(
     fun receive(frame: ByteArray) {
         val hex = frame.toHexString()
         val cmd = byHex[hex]
-        val name = cmd?.name ?: when (hex) {
+        val bits = MotorBits.bits(frame)
+        val name = cmd?.name ?: bits?.let(MotorBits::name) ?: when (hex) {
             Frames.ALL_MASSAGE_OFF -> "ALL_MASSAGE_OFF"
             Frames.STATUS_QUERY -> "STATUS_QUERY"
             else -> "UNKNOWN"
@@ -92,8 +95,9 @@ class FakeBed(
         received += Frame(now, name, hex)
         advance(now)
         // Any key press stops a moving preset; a plain STOP ("no key") and status queries do not (real bed, Q1).
-        if (hex != Frames.STATUS_QUERY && cmd != BedCommand.STOP && cmd !in PRESET_TARGETS) preset = null
+        if (hex != Frames.STATUS_QUERY && bits != 0 && cmd !in PRESET_TARGETS) preset = null
         when {
+            bits != null -> drive(bits, now)
             cmd != null -> apply(cmd, now)
             hex == Frames.ALL_MASSAGE_OFF -> massageOff()
             hex == Frames.STATUS_QUERY -> scheduler.schedule(replyLatencyMs) { notify(reply()) }
@@ -102,29 +106,21 @@ class FakeBed(
     }
 
     private fun apply(cmd: BedCommand, now: Long) {
-        when (cmd.kind) {
-            Kind.STOP -> driveUntil.clear()
-            Kind.MOTOR -> {
-                preset = null
-                motorsOf(cmd).forEach { (m, dir) ->
-                    driveUntil[m] = now + DEADMAN_MS
-                    driveDir[m] = dir
-                }
-            }
-            Kind.ONESHOT -> oneshot(cmd)
-        }
+        if (cmd.kind == Kind.ONESHOT) oneshot(cmd) else drive(MotorBits.bits(cmd.frame) ?: 0, now)
     }
 
-    private fun motorsOf(cmd: BedCommand): List<Pair<Motor, Int>> = when (cmd) {
-        BedCommand.HEAD_UP -> listOf(Motor.HEAD to 1)
-        BedCommand.HEAD_DOWN -> listOf(Motor.HEAD to -1)
-        BedCommand.FOOT_UP -> listOf(Motor.FOOT to 1)
-        BedCommand.FOOT_DOWN -> listOf(Motor.FOOT to -1)
-        BedCommand.BOTH_UP -> listOf(Motor.HEAD to 1, Motor.FOOT to 1)
-        BedCommand.BOTH_DOWN -> listOf(Motor.HEAD to -1, Motor.FOOT to -1)
-        BedCommand.TILT_UP -> listOf(Motor.TILT to 1)
-        BedCommand.TILT_DOWN -> listOf(Motor.TILT to -1)
-        else -> emptyList()
+    /** A motor (or STOP) frame: the full key state. Set bit = drive that way; absent or both bits = stop now. */
+    private fun drive(bits: Int, now: Long) {
+        for ((m, upBit, downBit) in MOTOR_BITS) {
+            val up = bits and upBit != 0
+            val down = bits and downBit != 0
+            if (up == down) {
+                driveUntil.remove(m)
+            } else {
+                driveUntil[m] = now + DEADMAN_MS
+                driveDir[m] = if (up) 1 else -1
+            }
+        }
     }
 
     private fun oneshot(cmd: BedCommand) {
@@ -232,10 +228,11 @@ class FakeBed(
         0x00, 0x00, 0x00, 0x00,
     )
 
-    // Real units: flat = head 0, foot 12; Zero-G half-way = 119/118 (hub). The maximum is unknown, so the sim maps
-    // its 0..100 to 0..RAW_SPAN (spec 009 A-26, an assumption).
-    private fun rawHead() = Math.round(pos.getValue(Motor.HEAD) * RAW_SPAN / 100).toInt()
-    private fun rawFoot() = FOOT_FLAT + Math.round(pos.getValue(Motor.FOOT) * RAW_SPAN / 100).toInt()
+    // Real units: flat = head 0, foot 12; maxima head 3948, foot 2294 [measured: n=1, real bed 2026-12-02]. The sim's
+    // 0..100 maps onto that range (spec 013 AC-60), so the screen's percent equals the sim's position.
+    private fun rawHead() = Math.round(pos.getValue(Motor.HEAD) * PositionPercent.HEAD_MAX / 100).toInt()
+    private fun rawFoot() = PositionPercent.FOOT_FLAT +
+        Math.round(pos.getValue(Motor.FOOT) * (PositionPercent.FOOT_MAX - PositionPercent.FOOT_FLAT) / 100).toInt()
 
     private fun state() = "head=%.1f foot=%.1f tilt=%.1f preset=%s massage left=%d mode=%d h=%d f=%d light=%s".format(
         head, foot, tilt, preset?.name ?: "-", left, mode, headLevel, footLevel, light,
@@ -251,10 +248,9 @@ class FakeBed(
         private const val TEN_MIN = 599
         private const val TWENTY_MIN = 1199
         private const val THIRTY_MIN = 1799
-        private const val RAW_SPAN = 240.0
-        private const val FOOT_FLAT = 12
         private const val MODES = 4 // owner, v0.1.34: 4 modes, wraps 4 -> 1
         private val LEVELS = listOf(0, 1, 3) // seen on the bed (spec 006 A-19)
+        private val MOTOR_BITS = listOf(Triple(Motor.HEAD, 0x01, 0x02), Triple(Motor.FOOT, 0x04, 0x08), Triple(Motor.TILT, 0x10, 0x20))
 
         /** Made-up preset positions (spec 006 A-20); only the motion rules matter for testing. */
         private val PRESET_TARGETS: Map<BedCommand, Map<Motor, Double>> = mapOf(

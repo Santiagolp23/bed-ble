@@ -19,6 +19,8 @@ sealed interface ControllerEvent {
     data class Started(val cmd: BedCommand) : ControllerEvent
     data object Stopped : ControllerEvent
     data class CapReached(val cmd: BedCommand) : ControllerEvent
+    /** One of two held motor keys was released; the other keeps going (spec 013). */
+    data class Released(val cmd: BedCommand) : ControllerEvent
     data class SendFailed(val error: Throwable) : ControllerEvent
 }
 
@@ -28,7 +30,9 @@ sealed interface ControllerEvent {
  *   after any end of a hold, owner 2026-12-02; the OKIN app waits 200 ms); forced STOP at [Timing.maxHoldMs];
  *   no frame once [mayContinue] says no (screen off): STOP instead.
  * - ONESHOT: one frame, STOP [Timing.oneshotStopMs] later.
- * - A new press pre-empts the current action with an immediate STOP.
+ * - A new press pre-empts the current action with an immediate STOP; [add] instead holds a second motor key with
+ *   the first (spec 013): one frame with the OR of their motor bits ([MotorBits]), opposite directions of one
+ *   motor cancel, a third key stops everything, the cap counts from the first key.
  * - Any send failure cancels everything and makes one STOP attempt.
  * Not thread-safe: call it, and run the [Scheduler]'s tasks, on one thread.
  */
@@ -44,15 +48,22 @@ class BedController(
     private val mayContinue: () -> Boolean = { true },
     private val listener: (ControllerEvent) -> Unit = {},
 ) {
-    private var current: BedCommand? = null
+    private var current: BedCommand? = null // the one-shot in progress, or the first held motor
+    private val heldKeys = linkedSetOf<BedCommand>() // motor keys held now (max 2, spec 013)
     private var stopOwed = false // one-shot: its STOP is scheduled
-    private var pressedAt = 0L
+    private var pressedAt = 0L // start of the hold: the cap counts from here (A-36)
+    private var tickStart = 0L // the 300 ms cadence counts from here (restarts when the held set changes)
     private var framesSent = 0L
+    private var moving = false // a motor frame went out since the last STOP
+    private var tickTimer: Cancellable? = null
     private var generation = 0 // bumps on every reset, so a stale timer task does nothing
     private val timers = mutableListOf<Cancellable>()
 
     /** The action in progress (motor held or one-shot waiting for its STOP), else null. */
     val active: BedCommand? get() = current
+
+    /** The motor keys held now (0, 1 or 2). */
+    val held: Set<BedCommand> get() = heldKeys.toSet()
 
     /** Something is in progress: a motor held or a one-shot waiting for its STOP. */
     val busy: Boolean get() = current != null || stopOwed
@@ -79,19 +90,37 @@ class BedController(
         current = cmd
         listener(ControllerEvent.Started(cmd))
         if (cmd.kind == Kind.MOTOR) {
+            heldKeys += cmd
             pressedAt = scheduler.now()
-            framesSent = 0
             later(timing.maxHoldMs) { capReached(cmd) }
-            motorTick(cmd)
+            restartTicks()
         } else if (send(cmd)) {
             stopOwed = true
             later(timing.oneshotStopMs) { stopNow() }
         }
     }
 
+    /**
+     * A second motor key held alongside the first (spec 013): the combined frame goes out at once and the cadence
+     * restarts from it; the cap does not. Nothing held: same as [press]. Already held: nothing. Two held: [cancel].
+     */
+    fun add(cmd: BedCommand) {
+        if (cmd.kind != Kind.MOTOR || heldKeys.isEmpty()) return press(cmd)
+        if (cmd in heldKeys) return
+        if (heldKeys.size >= MAX_KEYS) return cancel()
+        heldKeys += cmd
+        listener(ControllerEvent.Started(cmd))
+        restartTicks()
+    }
+
+    /** The last held key: STOP at once. One of two: the frame without its bits goes out at once (spec 013 AC-56). */
     fun release(cmd: BedCommand) {
-        if (cmd != current || cmd.kind != Kind.MOTOR) return
-        stopNow()
+        if (cmd !in heldKeys) return
+        if (heldKeys.size == 1) return stopNow()
+        heldKeys -= cmd
+        if (current == cmd) current = heldKeys.first()
+        listener(ControllerEvent.Released(cmd))
+        restartTicks()
     }
 
     /** STOP right now, whatever is going on (also when idle: a preset may be travelling). */
@@ -106,18 +135,39 @@ class BedController(
         listener(ControllerEvent.Stopped)
     }
 
-    private fun motorTick(cmd: BedCommand) {
+    private fun restartTicks() {
+        tickTimer?.cancel()
+        tickStart = scheduler.now()
+        framesSent = 0
+        motorTick()
+    }
+
+    /** One tick: the frame of the keys held now; none left (opposite keys): one STOP if a motor was moving. */
+    private fun motorTick() {
         if (!mayContinue()) return stopNow()
-        if (!send(cmd)) return
-        onMotorFrame(cmd)
+        val frame = MotorBits.combine(heldKeys)
+        if (frame == null) {
+            if (moving) {
+                if (!send(BedCommand.STOP)) return
+                moving = false
+            }
+        } else {
+            if (!sendFrame(frame, isStop = false)) return
+            moving = true
+            onMotorFrame(heldKeys.first())
+        }
         framesSent++
-        val next = pressedAt + framesSent * timing.repeatMs
-        if (next - pressedAt < timing.maxHoldMs) later(next - scheduler.now()) { motorTick(cmd) }
+        val next = tickStart + framesSent * timing.repeatMs
+        if (next - pressedAt < timing.maxHoldMs) {
+            val gen = generation
+            tickTimer = scheduler.schedule(next - scheduler.now()) { if (gen == generation) motorTick() }
+        }
     }
 
     private fun capReached(cmd: BedCommand) {
+        val first = heldKeys.firstOrNull() ?: cmd
         reset()
-        if (send(BedCommand.STOP)) listener(ControllerEvent.CapReached(cmd))
+        if (send(BedCommand.STOP)) listener(ControllerEvent.CapReached(first))
     }
 
     private fun stopNow() {
@@ -150,7 +200,15 @@ class BedController(
         generation++
         timers.forEach { it.cancel() }
         timers.clear()
+        tickTimer?.cancel()
+        tickTimer = null
         current = null
+        heldKeys.clear()
+        moving = false
         stopOwed = false
+    }
+
+    private companion object {
+        const val MAX_KEYS = 2 // spec 013 A-32
     }
 }
