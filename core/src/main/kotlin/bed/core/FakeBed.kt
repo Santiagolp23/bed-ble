@@ -21,10 +21,14 @@ class FakeBed(
 ) {
     data class Frame(val t: Long, val name: String, val hex: String)
 
+    /** A status reply as sent, with its time (tests compare the screen with what the bed said, spec 011 AC-45). */
+    class Reply(val t: Long, val bytes: ByteArray)
+
     private enum class Motor { HEAD, FOOT, TILT }
 
     private val byHex = BedCommand.entries.associateBy { it.hex.lowercase() }
     private val received = mutableListOf<Frame>()
+    private val sentReplies = mutableListOf<Reply>()
     private val pos = mutableMapOf(Motor.HEAD to 0.0, Motor.FOOT to 0.0, Motor.TILT to 0.0)
     private val driveUntil = mutableMapOf<Motor, Long>() // motor -> time its last frame stops counting
     private val driveDir = mutableMapOf<Motor, Int>()
@@ -37,6 +41,7 @@ class FakeBed(
     private var footMem = 1 // first ON from cold: head 0, foot 1 (capture)
 
     val frames: List<Frame> @Synchronized get() = received.toList()
+    val replies: List<Reply> @Synchronized get() = sentReplies.toList()
     val head: Double get() = position(Motor.HEAD)
     val foot: Double get() = position(Motor.FOOT)
     val tilt: Double get() = position(Motor.TILT)
@@ -91,7 +96,7 @@ class FakeBed(
         when {
             cmd != null -> apply(cmd, now)
             hex == Frames.ALL_MASSAGE_OFF -> massageOff()
-            hex == Frames.STATUS_QUERY -> scheduler.schedule(replyLatencyMs) { notify(synchronized(this) { statusReply() }) }
+            hex == Frames.STATUS_QUERY -> scheduler.schedule(replyLatencyMs) { notify(reply()) }
         }
         log("rx $name $hex | ${state()}")
     }
@@ -214,6 +219,9 @@ class FakeBed(
     private fun move(m: Motor, delta: Double) {
         pos[m] = (pos.getValue(m) + delta).coerceIn(0.0, 100.0)
     }
+
+    @Synchronized
+    private fun reply(): ByteArray = statusReply().also { sentReplies += Reply(scheduler.now(), it) }
 
     /** The 17-byte status reply: header, seconds left, mode, head, foot, constant tail (status-format.md). */
     private fun statusReply(): ByteArray = byteArrayOf(

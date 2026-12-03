@@ -10,9 +10,8 @@ interface Scheduler {
 }
 
 data class Timing(
-    val repeatMs: Long = 300,
-    val releaseStopMs: Long = 200,
-    val oneshotStopMs: Long = 105,
+    val repeatMs: Long = 300, // [source: docs/okin-cb2442-codes.md, OKIN capture]
+    val oneshotStopMs: Long = 105, // [source: same]
     val maxHoldMs: Long = 60_000, // owner decision 2026-12-01 (spec 009); was 30 s
 )
 
@@ -25,8 +24,9 @@ sealed interface ControllerEvent {
 
 /**
  * The safety logic between the buttons and the bed. One action at a time:
- * - MOTOR: frame now and every [Timing.repeatMs] while held; STOP [Timing.releaseStopMs] after
- *   release; forced STOP at [Timing.maxHoldMs].
+ * - MOTOR: frame now and every [Timing.repeatMs] while held; STOP at once on release (spec 011: <= 100 ms
+ *   after any end of a hold, owner 2026-12-02; the OKIN app waits 200 ms); forced STOP at [Timing.maxHoldMs];
+ *   no frame once [mayContinue] says no (screen off): STOP instead.
  * - ONESHOT: one frame, STOP [Timing.oneshotStopMs] later.
  * - A new press pre-empts the current action with an immediate STOP.
  * - Any send failure cancels everything and makes one STOP attempt.
@@ -40,10 +40,12 @@ class BedController(
     private val onMotorFrame: (BedCommand) -> Unit = {},
     /** Called after each STOP frame is sent, so the final position can be asked for (spec 010). */
     private val onStopSent: () -> Unit = {},
+    /** Asked right before every motor frame; false (screen off) ends the hold with a STOP instead (spec 011). */
+    private val mayContinue: () -> Boolean = { true },
     private val listener: (ControllerEvent) -> Unit = {},
 ) {
     private var current: BedCommand? = null
-    private var stopOwed = false // release delay or one-shot: a STOP is scheduled
+    private var stopOwed = false // one-shot: its STOP is scheduled
     private var pressedAt = 0L
     private var framesSent = 0L
     private var generation = 0 // bumps on every reset, so a stale timer task does nothing
@@ -52,7 +54,7 @@ class BedController(
     /** The action in progress (motor held or one-shot waiting for its STOP), else null. */
     val active: BedCommand? get() = current
 
-    /** Something is in progress: a motor held, a one-shot or a release STOP pending. */
+    /** Something is in progress: a motor held or a one-shot waiting for its STOP. */
     val busy: Boolean get() = current != null || stopOwed
 
     /**
@@ -89,9 +91,7 @@ class BedController(
 
     fun release(cmd: BedCommand) {
         if (cmd != current || cmd.kind != Kind.MOTOR) return
-        reset()
-        stopOwed = true
-        later(timing.releaseStopMs) { stopNow() }
+        stopNow()
     }
 
     /** STOP right now, whatever is going on (also when idle: a preset may be travelling). */
@@ -107,6 +107,7 @@ class BedController(
     }
 
     private fun motorTick(cmd: BedCommand) {
+        if (!mayContinue()) return stopNow()
         if (!send(cmd)) return
         onMotorFrame(cmd)
         framesSent++
