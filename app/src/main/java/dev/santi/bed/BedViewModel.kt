@@ -25,6 +25,8 @@ import bed.core.NotifyLog
 import bed.core.PararPolicy
 import bed.core.StatusDecoder
 import bed.core.StatusPoller
+import bed.core.TouchAction
+import bed.core.TouchGuard
 import bed.core.MassageStatus
 import dev.santi.bed.ble.BedLink
 import dev.santi.bed.ble.LinkCallbacks
@@ -35,6 +37,7 @@ import dev.santi.bed.ble.LinkState
 import dev.santi.bed.ble.NOTIFY_TAG
 import dev.santi.bed.ble.TrackingSink
 import android.util.Log
+import android.view.MotionEvent
 import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -112,7 +115,7 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
         BedController(
             tx,
             scheduler,
-            mayContinue = ::screenOn, // checked before every motor frame: none goes out with the screen off
+            mayContinue = ::mayContinue, // checked before every motor frame (the 300 ms tick)
             onMotorFrame = { if (Links.HOLD_QUERIES) holdQueries.onMotorFrame() },
             onStopSent = { holdQueries.onStop() },
             listener = ::onEvent,
@@ -127,10 +130,61 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
         holding = { controller.active?.kind == Kind.MOTOR },
         screenOn = ::screenOn,
         onScreenOff = {
-            Log.i(UI_TAG, "screen off mid-hold: STOP")
+            Log.i(UI_TAG, "cancel=${controller.active?.name} why=screen-off (screen off mid-hold: STOP)")
             controller.cancel()
         },
     )
+
+    /**
+     * The raw window touch stream, fed by [MainActivity] before Compose (spec 011 round 2, hub v0.1.59 c1b: a cut
+     * gesture left HEAD_UP running 58 s). A cancel, a new touch or the held finger's lift ends the hold at once.
+     */
+    val touchGuard = TouchGuard(::onTouchEnd)
+    private var rawAt = 0L // event time of the raw event being fed (UI thread), for the cancel log line
+
+    /** UI thread, every MotionEvent the window gets, before the views see it. */
+    fun onRawTouch(ev: MotionEvent) {
+        val action = when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> TouchAction.DOWN
+            MotionEvent.ACTION_POINTER_DOWN -> TouchAction.POINTER_DOWN
+            MotionEvent.ACTION_MOVE -> TouchAction.MOVE
+            MotionEvent.ACTION_POINTER_UP -> TouchAction.POINTER_UP
+            MotionEvent.ACTION_UP -> TouchAction.UP
+            MotionEvent.ACTION_CANCEL -> TouchAction.CANCEL
+            else -> TouchAction.OTHER
+        }
+        val id = ev.getPointerId(ev.actionIndex)
+        rawAt = ev.eventTime
+        if (action != TouchAction.MOVE && touchGuard.bound) {
+            Log.i(UI_TAG, "touch=$action id=$id x=${ev.getX(ev.actionIndex).toInt()} y=${ev.getY(ev.actionIndex).toInt()} t=${ev.eventTime}")
+        }
+        touchGuard.onTouch(action, id)
+    }
+
+    /** UI thread, from [touchGuard]: the held finger lifted (release) or the gesture was cut (STOP first in the queue). */
+    private fun onTouchEnd(cmd: BedCommand, why: String) {
+        if (why == "up") {
+            Log.i(UI_TAG, "release=${cmd.name} src=window t=$rawAt")
+            postFirst { controller.release(cmd) }
+        } else {
+            Log.i(UI_TAG, "cancel=${cmd.name} why=$why t=$rawAt seen=${SystemClock.uptimeMillis()}")
+            postFirst { if (link.isReady) controller.cancel() else controller.linkLost() }
+        }
+    }
+
+    /** Before every motor frame: the screen is on and the finger that pressed is still down (AC-49 watchdog). */
+    private fun mayContinue(): Boolean {
+        val cmd = controller.active?.name
+        if (!screenOn()) {
+            Log.i(UI_TAG, "cancel=$cmd why=screen-off")
+            return false
+        }
+        if (!controller.active.let { it != null && touchGuard.stillHeld(it) }) {
+            Log.i(UI_TAG, "cancel=$cmd why=watchdog")
+            return false
+        }
+        return true
+    }
     private val massage = MassageModel()
     private var shown = newMassageState()
     private val poller = StatusPoller(scheduler, busy = { controller.busy }, sendQuery = ::sendQuery)
@@ -158,6 +212,7 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
             is ControllerEvent.CapReached -> _ui.update { it.copy(active = null, message = R.string.msg_cap) }
             is ControllerEvent.SendFailed -> _ui.update { it.copy(active = null, message = R.string.msg_send_failed) }
         }
+        if (e !is ControllerEvent.Started || e.cmd.kind != Kind.MOTOR) touchGuard.unbind()
     }
 
     private fun onLinkState(s: LinkState) {
@@ -214,8 +269,14 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
 
     override fun press(cmd: BedCommand) {
         Log.i(UI_TAG, "tap=${cmd.name}") // UI thread, on touch down: start of the latency measurement
+        val finger = touchGuard.current() // the finger pressing now (UI thread, same event)
         post {
             if (!link.isReady) return@post
+            if (cmd.kind == Kind.MOTOR && !touchGuard.bind(cmd, finger)) {
+                Log.i(UI_TAG, "cancel=${cmd.name} why=no-finger") // that finger was already gone: no motor frame
+                controller.cancel()
+                return@post
+            }
             controller.press(cmd) // the frame goes out first; the screen follows
             if (cmd.kind == Kind.MOTOR) holdWatch.onHoldStart()
             if (cmd.name.startsWith("MASSAGE_")) {
@@ -255,8 +316,14 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
         post { controller.release(cmd) }
     }
 
-    /** STOP now: finger cancelled, app paused, STOP button. Never an error when not connected. */
-    override fun stop() = postFirst { if (link.isReady) controller.cancel() else controller.linkLost() }
+    /** Compose's own gesture end that is not a lift (slid off, key gone, coroutine cancelled). */
+    override fun stop() = stop("gesture")
+
+    /** STOP now: [why] = gesture, pause, focus, screen-off. Logged as `cancel=<KEY>` when a key was held. */
+    fun stop(why: String) = postFirst {
+        controller.active?.let { Log.i(UI_TAG, "cancel=${it.name} why=$why") }
+        if (link.isReady) controller.cancel() else controller.linkLost()
+    }
 
     fun onForeground() = post { link.setForeground(true) }
 

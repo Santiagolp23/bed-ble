@@ -36,7 +36,11 @@ class ScreenTest(private val scale: String) {
     fun setUp() {
         rule.connected()
         rule.resetBed()
-        rule.startMassage() // longest texts on screen ("quedan 10 min", levels)
+        rule.startMassage()
+        // AC-51: timer 10 -> 20 -> 30, so Temporizador shows its longest text ("quedan 30 min" + "otro toque: apagar").
+        // Hub v0.1.59: with the 10 min timer this test never had that third line on screen and missed its cut at 0.9.
+        repeat(2) { rule.tap(BedCommand.MASSAGE_TIMER); Thread.sleep(400) }
+        waitFor("timer at 30 min on screen", 4_000) { "30" in rule.tagText("massage_timer_left") }
         Thread.sleep(600)
     }
 
@@ -64,7 +68,7 @@ class ScreenTest(private val scale: String) {
 
     /** Same checks as the Robolectric TextFitTest; TextFitSelfTest proves on this phone that a cut label is caught. */
     @Test
-    fun `AC-35 AC-45 no word is split or cut on the phone`() {
+    fun `AC-35 AC-45 AC-51 no word is split or cut on the phone with the timer at 30 min`() {
         val broken = splitWords(rule).map { "split $it" } + cutTexts(rule).map { "cut $it" }
         assertTrue(broken.isEmpty(), "font $scale: words split or cut: $broken")
     }

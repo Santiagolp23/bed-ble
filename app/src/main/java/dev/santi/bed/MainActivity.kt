@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
 import android.util.Log
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -33,7 +34,7 @@ class MainActivity : ComponentActivity() {
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             life("screen-off")
-            vm.stop()
+            vm.stop("screen-off")
         }
     }
 
@@ -45,14 +46,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         life("pause")
-        vm.stop()
+        vm.stop("pause")
         super.onPause()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         life("focus=$hasFocus")
-        if (!hasFocus) vm.stop()
+        if (!hasFocus) vm.stop("focus")
+    }
+
+    /** Every touch goes to the hold guard before Compose sees it (spec 011 round 2, AC-48). */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        vm.onRawTouch(ev)
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onStop() {

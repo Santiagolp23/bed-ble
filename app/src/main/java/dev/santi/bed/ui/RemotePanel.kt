@@ -259,12 +259,15 @@ private fun TimerKey(status: MassageStatus, enabled: Boolean, vm: BedActions, mo
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             KeyText(stringResource(R.string.massage_timer), it, 12, bold = true)
             if (left != null) {
+                // Tight line heights: the theme's 24 sp line height cut the third line at every font size (hub v0.1.59).
                 Text(
                     stringResource(R.string.massage_left, StatusDecoder.minutesLeft(left)),
-                    color = it, fontSize = 11.sp, maxLines = 1, softWrap = false,
+                    color = it, fontSize = 11.sp, lineHeight = 12.sp, maxLines = 1, softWrap = false,
                     modifier = Modifier.testTag("massage_timer_left"),
                 )
-                if (status.timerMin == 30) Text(stringResource(R.string.massage_timer_next_off), color = it, fontSize = 10.sp, maxLines = 1, softWrap = false)
+                if (status.timerMin == 30) {
+                    Text(stringResource(R.string.massage_timer_next_off), color = it, fontSize = 10.sp, lineHeight = 11.sp, maxLines = 1, softWrap = false)
+                }
             }
         }
     }

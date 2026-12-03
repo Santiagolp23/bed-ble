@@ -14,7 +14,9 @@ keys and light, short). Hub tests use the sim flavor ("Cama SIMULADO", `dev.sant
   after it [source: https://github.com/kristofferR/ha-adjustable-bed/blob/main/docs/beds/smartbed.md , profile
   table column "Release" = 100 ms for every profile; "Cleanup sends STOP after the profile's release delay";
   "Disconnects invalidate every callback and pending write"]; measured on the A06 sim by `StopLatencyTest`,
-  `CancelTest`, `HoldTest`, `KeysTest` (spec 011) · signed 2026-12-02 (owner decision, option 1)
+  `CancelTest`, `HoldTest`, `KeysTest`, `CutGestureTest` (spec 011); a gesture cut short (CANCEL, new DOWN,
+  second finger) ends the hold from the raw window stream (`TouchGuard`), plus a 300 ms "finger still down"
+  watchdog (spec 011 round 2, hub v0.1.59 c1b: 58 s with no finger) · signed 2026-12-02 (owner decision, option 1)
 - H-2: a hold that never ends (stuck finger, lost UP) → mitigation: 60 s cap (owner decision, spec 009) · not yet signed as a hazard
 - H-3: a preset keeps travelling after STOP (the box ignores a plain STOP for presets, OKIN capture) → mitigation:
   PARAR also sends the all-massage-off key press, which stops a preset (spec 009 AC-38) · not yet signed

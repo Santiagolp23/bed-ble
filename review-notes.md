@@ -73,3 +73,9 @@
 ## 2026-12-01 iter/009-positions-cap60 round 2
 - Links.HOLD_QUERIES only gates onMotorFrame; this works because HoldQueries schedules only from that callback. If it ever schedules from somewhere else, the flag would stop working.
 - A-25 is still unverified on the real bed. The real flavor ships with HOLD_QUERIES = true.
+
+## 2026-12-02 iter/011-stop-100ms round 1
+- MainActivity's ACTION_SCREEN_OFF receiver calls vm.stop() every time the screen goes off, even when idle, so an extra STOP is sent each time the screen turns off. This is harmless (cancel() already STOPs when idle), but it adds a STOP frame and a status query each time.
+- HoldWatch.onHoldStart() runs even when press() failed to send. It is harmless because holding() is false on the first check, so the watch stops right away.
+- In HoldTest, the end of a capped hold is measured from the first frame the simulated bed received (start + 60 000), not from the controller's own press time. The difference of a few ms counts against the 100 ms limit, which makes the check slightly stricter, not looser.
+- Slide-off and Home are measured once per run (n=1) and logged with Proof.note, not Proof.measure. Their limit check is a separate assertTrue, so a 'MEASURE ... frames_after' line is missing for them in summary.txt. AC-44 only requires the release and power counts.

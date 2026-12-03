@@ -47,7 +47,7 @@ class TextFitTest {
     }
 
     private fun showBedScreen() {
-        val massage = MassageView(MassageStatus(true, 10, 1, 1, 599, 2), fromBed = true)
+        val massage = dev.santi.bed.testkit.LONGEST_MASSAGE // AC-51: the longest texts, incl. "otro toque: apagar"
         show { BedTheme { BedScreen(UiState(link = LinkState.CONNECTED, massage = massage), RecordingActions()) } }
     }
 
@@ -59,14 +59,14 @@ class TextFitTest {
 
     @Test
     @Config(qualifiers = "w360dp-h728dp-xxhdpi")
-    fun `AC-45 the real screen with massage on has no cut text at 360x728 dp`() {
+    fun `AC-45 AC-51 the real screen with massage on and timer 30 has no cut text at 360x728 dp`() {
         showBedScreen()
         assertNothingCut()
     }
 
     @Test
     @Config(qualifiers = "w411dp-h840dp-xxhdpi")
-    fun `AC-45 the real screen with massage on has no cut text at 411x840 dp`() {
+    fun `AC-45 AC-51 the real screen with massage on and timer 30 has no cut text at 411x840 dp`() {
         showBedScreen()
         assertNothingCut()
     }

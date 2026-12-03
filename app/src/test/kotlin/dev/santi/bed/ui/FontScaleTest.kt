@@ -39,7 +39,7 @@ class FontScaleTest(private val scale: Float) {
 
     private fun show() {
         RuntimeEnvironment.setFontScale(scale)
-        val massage = MassageView(MassageStatus(true, 10, 1, 1, 599, 2), fromBed = true)
+        val massage = dev.santi.bed.testkit.LONGEST_MASSAGE // AC-51: the longest texts, incl. "otro toque: apagar"
         rule.setContent { BedTheme { BedScreen(UiState(link = LinkState.CONNECTED, massage = massage), RecordingActions()) } }
         rule.waitForIdle()
     }
@@ -55,8 +55,9 @@ class FontScaleTest(private val scale: Float) {
             }
 
     @Test
-    fun `AC-35 no word splits and no text is cut`() {
+    fun `AC-35 AC-51 no word splits and no text is cut, timer at 30 min`() {
         show()
+        rule.shot("ac51-timer30-font$scale")
         val bad = mutableListOf<String>()
         val keys = rule.tagged("key_").values.map { it.boundsInRoot }
         for ((text, layout, b) in texts()) {

@@ -57,8 +57,10 @@ class SystemTouch(private val rule: SimRule) {
         return (loc[0] + b.center.x) to (loc[1] + b.center.y)
     }
 
-    fun down(tag: String, id: Int = 0) {
-        val p = center(tag)
+    fun down(tag: String, id: Int = 0) = downAt(center(tag), id)
+
+    /** A finger down at a screen point [p] (e.g. a caption between keys). */
+    fun downAt(p: Pair<Float, Float>, id: Int = 0) {
         val first = pointers.isEmpty()
         if (first) downTime = SystemClock.uptimeMillis()
         pointers[id] = p
@@ -99,6 +101,14 @@ class SystemTouch(private val rule: SimRule) {
             check(automation.injectInputEvent(ev, true)) { "the system refused the power key" }
         }
         return at
+    }
+
+    /** Injects ACTION_CANCEL for the fingers down (Android taking the gesture) and returns (just before, just after). */
+    fun cancelTimed(): Pair<Long, Long> {
+        val before = SystemClock.uptimeMillis()
+        inject(MotionEvent.ACTION_CANCEL)
+        pointers.clear()
+        return before to SystemClock.uptimeMillis()
     }
 
     /** Forgets the fingers after the window went away (screen off): a best-effort lift, refusals ignored. */
