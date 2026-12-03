@@ -53,6 +53,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+    // Test helpers used by both the Robolectric tests and the on-phone suite (spec 011: one "cut label" check).
+    sourceSets {
+        getByName("test").java.srcDir("src/sharedTest/java")
+        getByName("androidTestSim").java.srcDir("src/sharedTest/java")
+    }
     testOptions { unitTests.isIncludeAndroidResources = true } // Robolectric UI tests need resources
     lint {
         abortOnError = true

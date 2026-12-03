@@ -25,8 +25,8 @@
 ## 4. Acceptance criteria
 
 ### AC-29: FakeBed motors follow the dead-man rule
-- A motor moves (position 0..100, ~25 s full travel) only while its frames arrive; it stops within one period
-  (≤ 320 ms) after the last frame and at once on STOP. HEAD+FOOT moves both. Every received frame is recorded with
+- A motor moves (position 0..100, ~25 s full travel [assumption]) only while its frames arrive; it stops within one period
+  (≤ 320 ms [assumption]) after the last frame and at once on STOP. HEAD+FOOT moves both. Every received frame is recorded with
   its time and name (`frames`) and logged.
 
 ### AC-30: FakeBed presets travel to their target
@@ -34,7 +34,7 @@
   frame stops it. STOP does not stop it (the official app sends STOP 105 ms after every preset; see Q1).
 
 ### AC-31: FakeBed massage follows the capture
-- Replies to `00b0` after ~200 ms in the exact 17-byte format. Toggle on → 599 s (counts down 1/s, off at 0) with the
+- Replies to `00b0` after ~200 ms [assumption; spec 005 saw ~220 ms on the real bed] in the exact 17-byte format. Toggle on → 599 s (counts down 1/s, off at 0) with the
   remembered levels (first time head 0, foot 1); timer 10 → 20 → 30 → off; HEAD+/FOOT+ from off start 599 s with that
   level 1; levels step 0 → 1 → 3 (down 3 → 1 → 0); mode 1..4 wraps both ways; ALL_MASSAGE_OFF → off; light toggles.
 
@@ -47,8 +47,8 @@
 
 ### AC-34: Hold-to-move survives everything but release, cancel and the cap (B1)
 - On the A06 (sim): holds of 1, 5, 15 s on every motor key, with massage running (status updates every 2 s), send
-  that motor's frame every ~300 ms (no gap > 450 ms) for the whole hold, no STOP before release, STOP ≤ 300 ms after
-  release; a 35 s hold stops at 30 s (cap). Sliding off or sending the app to the background stops at once.
+  that motor's frame every ~300 ms (no gap > 450 ms [assumption], warns only) for the whole hold, no STOP before release, STOP ≤ 100 ms after
+  release (spec 011, sourced; was 300 ms); a 35 s hold stops at 30 s (cap). Sliding off or sending the app to the background stops at once.
   JVM: a hold survives recompositions (status, highlight, message).
 
 ### AC-35: Every key works on the phone (sim)

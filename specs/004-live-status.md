@@ -42,12 +42,12 @@
 ### AC-22: Which state is shown
 - `MassageState` shows the prediction right after a key; replies are ignored until a query has been sent after
   that key, and the first reply after such a query replaces it (no pairing by count: the bed may answer twice
-  or lose a reply, B-3); a prediction older than 1500 ms gives way to any reply.
-  No reply for more than 5000 ms → source STALE. Its `onChange` callback fires once per change of what is shown
+  or lose a reply, B-3); a prediction older than 1500 ms [assumption] gives way to any reply.
+  No reply for more than 5000 ms [assumption] → source STALE. Its `onChange` callback fires once per change of what is shown
   (the BedUi log line), not for identical replies.
 
 ### AC-23: Query 150 ms after a massage key
-- `StatusPoller` default `afterCmdMs` is 150; periodic 2000 ms unchanged; never while busy (as AC-12).
+- `StatusPoller` default `afterCmdMs` is 150 [assumption]; periodic 2000 ms [assumption] unchanged; never while busy (as AC-12).
 
 ### AC-24: Massage UI for each state
 - Off, on 10/20/30 (LED selected, "quedan N min"), at 30 the timer key says the next tap turns it off, head/foot

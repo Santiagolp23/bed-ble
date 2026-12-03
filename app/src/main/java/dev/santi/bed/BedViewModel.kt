@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Handler
+import android.os.PowerManager
 import android.os.HandlerThread
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
@@ -16,6 +17,7 @@ import bed.core.BedController
 import bed.core.ControllerEvent
 import bed.core.Frames
 import bed.core.HoldQueries
+import bed.core.HoldWatch
 import bed.core.Kind
 import bed.core.MassageModel
 import bed.core.MassageState
@@ -101,10 +103,16 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
         ),
     )
     private val tx = TrackingSink(link)
+    private val power = app.getSystemService(PowerManager::class.java)
+
+    /** False once the screen goes off (power button, timeout): a hold ends there (spec 011, AC-42). */
+    private fun screenOn(): Boolean = power?.isInteractive != false
+
     private val controller: BedController =
         BedController(
             tx,
             scheduler,
+            mayContinue = ::screenOn, // checked before every motor frame: none goes out with the screen off
             onMotorFrame = { if (Links.HOLD_QUERIES) holdQueries.onMotorFrame() },
             onStopSent = { holdQueries.onStop() },
             listener = ::onEvent,
@@ -112,6 +120,17 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
 
     /** Positions keep updating during a hold: one query a second, between motor frames (spec 009). */
     private val holdQueries = HoldQueries(scheduler, holding = { controller.active?.kind == Kind.MOTOR }, sendQuery = ::sendQuery)
+
+    /** Between frames: the screen is checked every 25 ms while a motor is held; off -> STOP at once (spec 011). */
+    private val holdWatch = HoldWatch(
+        scheduler,
+        holding = { controller.active?.kind == Kind.MOTOR },
+        screenOn = ::screenOn,
+        onScreenOff = {
+            Log.i(UI_TAG, "screen off mid-hold: STOP")
+            controller.cancel()
+        },
+    )
     private val massage = MassageModel()
     private var shown = newMassageState()
     private val poller = StatusPoller(scheduler, busy = { controller.busy }, sendQuery = ::sendQuery)
@@ -198,6 +217,7 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
         post {
             if (!link.isReady) return@post
             controller.press(cmd) // the frame goes out first; the screen follows
+            if (cmd.kind == Kind.MOTOR) holdWatch.onHoldStart()
             if (cmd.name.startsWith("MASSAGE_")) {
                 massage.onSent(cmd)
                 shown.onKey(cmd)
@@ -229,7 +249,11 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
         }
     }
 
-    override fun release(cmd: BedCommand) = post { controller.release(cmd) }
+    /** STOP goes out inside release(), at once (spec 011: <= 100 ms after the finger lifts). */
+    override fun release(cmd: BedCommand) {
+        Log.i(UI_TAG, "release=${cmd.name}")
+        post { controller.release(cmd) }
+    }
 
     /** STOP now: finger cancelled, app paused, STOP button. Never an error when not connected. */
     override fun stop() = postFirst { if (link.isReady) controller.cancel() else controller.linkLost() }

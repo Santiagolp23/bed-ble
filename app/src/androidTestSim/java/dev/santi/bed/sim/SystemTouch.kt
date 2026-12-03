@@ -2,6 +2,8 @@ package dev.santi.bed.sim
 
 import android.os.SystemClock
 import android.view.InputDevice
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.platform.app.InstrumentationRegistry
@@ -73,7 +75,37 @@ class SystemTouch(private val rule: SimRule) {
         }
     }
 
+    /**
+     * Lifts the only finger and returns (just before, just after) the injection. Injection waits until the app has
+     * handled the event, so "after" is when the app knew the finger was up (spec 011: latency counts from "before",
+     * motor frames count as "after the end" from "after").
+     */
+    fun upTimed(): Pair<Long, Long> {
+        val before = SystemClock.uptimeMillis()
+        up()
+        return before to SystemClock.uptimeMillis()
+    }
 
+    /**
+     * Presses the power button like `adb shell input keyevent KEYCODE_POWER` (down + up), but injected from here so the
+     * press time is exact (the shell `input` tool first starts a JVM). Returns the time just before the press.
+     */
+    fun pressPower(): Long {
+        val at = SystemClock.uptimeMillis()
+        for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            val t = SystemClock.uptimeMillis()
+            val ev = KeyEvent(at, t, action, KeyEvent.KEYCODE_POWER, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0,
+                InputDevice.SOURCE_KEYBOARD)
+            check(automation.injectInputEvent(ev, true)) { "the system refused the power key" }
+        }
+        return at
+    }
+
+    /** Forgets the fingers after the window went away (screen off): a best-effort lift, refusals ignored. */
+    fun abandon() {
+        if (pointers.size == 1) tryInject(MotionEvent.ACTION_CANCEL)
+        pointers.clear()
+    }
 
     fun up(id: Int = 0) {
         val action = if (pointers.size == 1) MotionEvent.ACTION_UP else MotionEvent.ACTION_POINTER_UP or (pointers.keys.indexOf(id) shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)

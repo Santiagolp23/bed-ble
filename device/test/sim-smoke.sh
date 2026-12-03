@@ -17,6 +17,8 @@ grep -q 'tests: 8  passed: 8' "$T/pass.out" || { echo "  FAIL wrong counts"; FAI
 grep -q '<testcase classname="dev.santi.bed.sim.KeysTest" name="B3 AC-33 the lounge preset reads Lounge">' "$T"/pass/out/0.1.40-sim/*/junit.xml \
   || { echo "  FAIL junit.xml"; FAILED=1; }
 ls "$T"/pass/out/0.1.40-sim/*/bed-sim-1.mp4 >/dev/null 2>&1 || { echo "  FAIL video not pulled"; FAILED=1; }
+grep -q '  MEASURE release->STOP n=24 worst=9' "$T/pass.out" && echo "  ok   summary lists the MEASURE lines" \
+  || { echo "  FAIL MEASURE lines missing from the summary"; FAILED=1; }
 check "sim suite: a failing test gives FAIL"      "$(FAKE_INSTRUMENT=fail sim fail)" 1 fail
 grep -q 'only 24 keys found' "$T/fail.out" && grep -q 'tests: 45  passed: 8  failed: 37' "$T/fail.out" || { echo "  FAIL failure message not shown"; FAILED=1; }
 check "sim suite: a locked phone is refused"      "$(FAKE_LOCKED=1 sim locked)" 2 locked

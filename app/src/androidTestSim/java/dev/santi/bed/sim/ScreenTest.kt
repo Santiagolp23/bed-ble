@@ -1,15 +1,15 @@
 package dev.santi.bed.sim
 
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.text.TextLayoutResult
 import bed.core.BedCommand
 import bed.core.Kind
 import dev.santi.bed.MainActivity
+import dev.santi.bed.testkit.cutTexts
+import dev.santi.bed.testkit.splitWords
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -62,23 +62,10 @@ class ScreenTest(private val scale: String) {
         assertTrue(scrolls.isEmpty(), "something scrolls")
     }
 
+    /** Same checks as the Robolectric TextFitTest; TextFitSelfTest proves on this phone that a cut label is caught. */
     @Test
-    fun `AC-35 no word is split across lines on the phone`() {
-        val broken = mutableListOf<String>()
-        for (node in rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()) {
-            val layouts = mutableListOf<TextLayoutResult>()
-            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-            val layout = layouts.firstOrNull() ?: continue
-            val text = layout.layoutInput.text.text
-            for (line in 0 until layout.lineCount - 1) {
-                val end = layout.getLineEnd(line)
-                if (end in 1 until text.length && text[end - 1].isLetter() && text[end].isLetter()) {
-                    broken += "${text.substring(0, end)}|${text.substring(end)}"
-                }
-            }
-            // On the phone text widths are exact: a label wider or taller than its box is cut (hub v0.1.52: "Cabez").
-            if (layout.hasVisualOverflow) broken += "cut '$text'"
-        }
+    fun `AC-35 AC-45 no word is split or cut on the phone`() {
+        val broken = splitWords(rule).map { "split $it" } + cutTexts(rule).map { "cut $it" }
         assertTrue(broken.isEmpty(), "font $scale: words split or cut: $broken")
     }
 }

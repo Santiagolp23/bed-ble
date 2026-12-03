@@ -33,12 +33,12 @@ All are observable at the `bed.core` API with a fake clock and a recording frame
 - **THEN** the set of (codeName, hex) pairs equals `BedCommand.entries`' (codeName, hex), every hex is 14 hex
   chars (7 bytes), `frame` is the decoded bytes, motor buttons are `MOTOR`, STOP is `STOP`, the rest `ONESHOT`.
 
-### AC-2: Holding a motor button repeats its frame every 300 ms
+### AC-2: Holding a motor button repeats its frame every 300 ms [source: docs/okin-cb2442-codes.md, OKIN capture]
 - **GIVEN** a connected controller at t=0
 - **WHEN** `press(HEAD_UP)` and nothing else for 1000 ms
 - **THEN** HEAD_UP frames were sent at t=0, 300, 600, 900 and nothing else.
 
-### AC-3: Release sends STOP 200 ms later
+### AC-3: Release sends STOP 200 ms later (superseded by spec 011 AC-41: STOP at once, owner 2026-12-02)
 - **GIVEN** HEAD_UP held since t=0
 - **WHEN** `release(HEAD_UP)` at t=1000
 - **THEN** no motor frame after t=1000, exactly one STOP at t=1200, `active == null` afterwards.
@@ -53,7 +53,7 @@ All are observable at the `bed.core` API with a fake clock and a recording frame
 - **THEN** its last frame is at t=29700, STOP at t=30000, a `CapReached` event is emitted, a later
   `release(FOOT_DOWN)` sends nothing.
 
-### AC-6: One-shot buttons send one frame then STOP 105 ms later
+### AC-6: One-shot buttons send one frame then STOP 105 ms later [source: docs/okin-cb2442-codes.md, OKIN capture]
 - **WHEN** `press(FLAT)` (any ONESHOT) at t=0
 - **THEN** FLAT at t=0, STOP at t=105, nothing else; `release(FLAT)` changes nothing.
 
@@ -103,7 +103,7 @@ All in `app/src/main/res/values/strings.xml`, mirrored in `COPY.md` (a fast chec
 - [ ] Q1 (not blocking): does STOP halt a running preset? The codes say re-sending the preset does. Phone test.
 
 ## 7a. Assumptions
-- ✅ A-1: timing 300 / 200 / 105 ms and the cap come from the owner's request and the codes file (cap 30 s, changed to 60 s by the owner in spec 009).
+- ✅ A-1: timing 300 / 200 / 105 ms (200 ms release removed by spec 011) and the cap come from the owner's request and the codes file (cap 30 s, changed to 60 s by the owner in spec 009).
 - ✏️ A-2: the STOP button sends only the STOP frame (it does not re-send a running preset).
 - ✏️ A-3: pre-emption sends STOP immediately, then the new frame.
 - ✏️ A-4: busy vs out of range: if the saved bed isn't seen advertising within 6 s we show one combined message;

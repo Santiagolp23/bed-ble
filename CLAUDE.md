@@ -5,7 +5,8 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
 
 ## Where things are
 - `core/` pure Kotlin/JVM, no Android: `BedCommand` (the one command table), `BedController` (hold/one-shot
-  timing, STOP rules, pre-emption, 60 s cap), `ScanPacer` (scan spacing). All safety logic lives here, tested
+  timing, STOP rules, pre-emption, 60 s cap; STOP at once on release), `HoldWatch` (screen off mid-hold → STOP),
+  `ScanPacer` (scan spacing). All safety logic lives here, tested
   with a fake clock in `core/src/test`.
 - `app/` Android: `ble/BleLink.kt` (scan, GATT, write-without-response; one thread), `BedViewModel.kt`
   (posts every call to that thread), `MainActivity.kt` (STOP on pause/focus loss, release link on stop),
@@ -27,7 +28,8 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
   lint, Robolectric UI tests for both flavors, permission allowlist, device scripts vs fake adbs.
 - **device-sim** (hub, A06, REQUIRED before any owner hand-off): `device/a06-sim-test.sh` installs `bed-sim.apk`
   ("Cama SIMULADO", `dev.santi.bed.sim`, a `FakeBed` inside, never the real bed) + `bed-sim-test.apk` and runs
-  `app/src/androidTestSim` on the phone (~8 min; `--class` for pieces), with video and a per-hold evidence table.
+  `app/src/androidTestSim` on the phone (~11 min; `--class` for pieces), with video, a per-hold evidence table and
+  the `BedProof` MEASURE lines (worst release/power → STOP; limit 100 ms, spec 011; [assumption] limits only WARN).
   Tests touch like a finger (`SystemTouch`, UiAutomation); Compose test injection misfired on the A06 (spec 007).
   Explore: `device/a06-hold.sh HEAD_UP 15` prints the frame timeline the simulated bed received.
 - **real-bed smoke** (optional, owner-approved): `device/a06-test.sh`, massage keys + light only, short.
@@ -47,6 +49,5 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
 - Order: spec + assumptions approved → `test-writer` agent (not for spikes) → implement until `checks/fast`
   is green → `checks/standard` → `verify-app` agent → owner test → adjustments → `checks/review` → `checks/merge`.
 - After every change: `checks/fast` (<30s). The Stop hook blocks finishing while it is red.
-- The owner doesn't review code; a bounded automatic reviewer does. Merge only with checks green and review clean.
+- Merge only with checks green and the automatic review clean.
 - Never edit `docs/RULES.md` or a ✏️ assumption without asking (NEEDS).
-- All user-facing text lives in the copy file (`src/copy.*`) so the owner can approve it.

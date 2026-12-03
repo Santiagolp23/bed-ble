@@ -11,7 +11,10 @@
 #     dev.santi.bed.sim.ScreenTest   15 s     fit on the A06, no split words
 #     dev.santi.bed.sim.PositionTest 15 s     head position rises on screen during a 5 s hold
 #     dev.santi.bed.sim.HoldTest     5.5 min  1/5/15 s holds on every motor key + one 65 s hold (60 s cap)
-#   Everything: about 9 minutes. Animations are turned off during the run and restored after.
+#     dev.santi.bed.sim.StopLatencyTest 1.5 min release->STOP over 24 random holds, power button mid-hold x6
+#                                    (turns the screen off and back on; the A06's Extend Unlock skips the PIN)
+#     dev.santi.bed.sim.TextFitSelfTest 5 s   the "cut label" check catches a label cut on purpose
+#   Everything: about 11 minutes. summary.txt lists the MEASURE lines (worst cases) and [assumption] WARN lines. Animations are turned off during the run and restored after.
 #
 # Records the screen (3-minute segments, adb screenrecord's limit) and pulls videos, logcat, the raw
 # instrumentation output and a JUnit XML into /d/exchange/bed/device-proof/<version>-sim/<date-time>[-<classes>]/.
@@ -83,7 +86,7 @@ adb shell am instrument "${ARGS[@]}" "$RUNNER" | tr -d '\r' | tee "$OUT/instrume
   awk '/^INSTRUMENTATION_STATUS: test=/ { t = substr($0, 30) }  # after "INSTRUMENTATION_STATUS: test="
        /^INSTRUMENTATION_STATUS_CODE: / { c = $2 + 0; if (c == 0) print "  ok   " t; else if (c < 0) print "  FAIL " t; fflush() }'
 cleanup; trap - EXIT; sleep 3
-adb logcat -d -v epoch -s BedSim:I BedUi:I BedNotify:I TestRunner:I > "$OUT/logcat.txt" 2>/dev/null
+adb logcat -d -v epoch -s BedSim:I BedUi:I BedNotify:I BedProof:I TestRunner:I > "$OUT/logcat.txt" 2>/dev/null
 for f in $(sh_ ls /sdcard/ | grep '^bed-sim-[0-9]*\.mp4$'); do adb pull "/sdcard/$f" "$(winpath "$OUT/$f")" >/dev/null 2>&1; sh_ rm "/sdcard/$f"; done
 
 {
@@ -92,6 +95,11 @@ for f in $(sh_ ls /sdcard/ | grep '^bed-sim-[0-9]*\.mp4$'); do adb pull "/sdcard
   if grep -q 'started: hold\[' "$OUT/logcat.txt"; then
     echo "holds as the simulated bed saw them (span should match the hold; 65 s stops at 59.7 s):"
     awk -f "$here/lib/hold-report.awk" "$OUT/logcat.txt"
+  fi
+  # Spec 011 (AC-44): worst cases measured on the phone, and [assumption] limits that were missed (warn only).
+  if grep -qE 'BedProof *: (MEASURE|WARN)' "$OUT/logcat.txt"; then
+    echo "measured (limit 100 ms = owner threshold; WARN = [assumption], does not fail):"
+    grep -E 'BedProof *: (MEASURE|WARN)' "$OUT/logcat.txt" | sed -E 's/^.*BedProof *: /  /'
   fi
 } | tee "$OUT/summary.txt"
 grep -q '^RESULT: PASS' "$OUT/summary.txt"

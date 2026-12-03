@@ -76,6 +76,7 @@ elif cmd.startswith("ls /sdcard"):
 elif cmd.startswith("screenrecord"):
     time.sleep(2)
 elif cmd.startswith("am instrument"):
+    append([logline(1796186100.123, "BedProof", "MEASURE release->STOP n=24 worst=9 median=4 frames_after=0 limit=100")])
     sys.stdout.write(open(os.path.join(FX, f"instrument-{os.environ.get('FAKE_INSTRUMENT', 'pass')}.txt")).read().replace("\n", "\r\n"))
 elif cmd.startswith("input swipe"):
     ms = int(a[7])  # shell input swipe x y x y ms

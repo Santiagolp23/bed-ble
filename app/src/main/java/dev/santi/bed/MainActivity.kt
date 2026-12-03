@@ -1,17 +1,23 @@
 package dev.santi.bed
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.core.content.ContextCompat
 import dev.santi.bed.ui.BedScreen
 import dev.santi.bed.ui.BedTheme
 
 /**
- * Safety hooks: STOP on pause and on losing window focus (shade pulled, dialog), and release the
- * Bluetooth link on stop (background) so the official OKIN app can connect.
+ * Safety hooks: STOP on pause, on losing window focus (shade pulled, dialog) and on the screen going off (power
+ * button; spec 011: Android pauses the app ~0.6 s later), and release the Bluetooth link on stop (background) so the
+ * official OKIN app can connect. During a hold the view model also checks the screen itself (HoldWatch).
  */
 class MainActivity : ComponentActivity() {
     private val vm: BedViewModel by viewModels()
@@ -20,6 +26,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent { BedTheme { BedScreen(vm) } }
+        // ACTION_SCREEN_OFF is a protected system broadcast: only the system can send it.
+        ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            life("screen-off")
+            vm.stop()
+        }
     }
 
     override fun onStart() {
@@ -48,6 +63,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         life("destroy finishing=$isFinishing")
+        unregisterReceiver(screenOff)
         super.onDestroy()
     }
 

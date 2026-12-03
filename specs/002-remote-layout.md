@@ -29,7 +29,7 @@
 ### AC-10: PARAR stops motors and turns massage off without ever toggling it on
 - **GIVEN** any state
 - **WHEN** `stopAll(massageOff = true)`
-- **THEN** STOP is sent at once, then `ALL_MASSAGE_OFF` (`05020200000000`) at once, then STOP 105 ms later;
+- **THEN** STOP is sent at once, then `ALL_MASSAGE_OFF` (`05020200000000`) at once, then STOP 105 ms later [source: docs/okin-cb2442-codes.md, OKIN capture];
   `MASSAGE_TOGGLE` is never sent; with `massageOff = false` it behaves exactly like `cancel()`.
 
 ### AC-11: App-side massage model (what we sent)
@@ -39,7 +39,7 @@
   `reset()` (new connection) → unknown.
 
 ### AC-12: Status queries
-- **WHEN** polling is on: `00b0` every 2000 ms, and once 300 ms after each massage command
+- **WHEN** polling is on: `00b0` every 2000 ms [assumption], and once 300 ms [assumption] after each massage command
 - **THEN** a query is never sent while the controller is busy (motor held, one-shot or release STOP pending);
   a skipped query waits for the next tick; `stop()` ends polling and drops pending queries.
 
