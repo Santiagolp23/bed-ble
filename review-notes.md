@@ -79,3 +79,10 @@
 - HoldWatch.onHoldStart() runs even when press() failed to send. It is harmless because holding() is false on the first check, so the watch stops right away.
 - In HoldTest, the end of a capped hold is measured from the first frame the simulated bed received (start + 60 000), not from the controller's own press time. The difference of a few ms counts against the 100 ms limit, which makes the check slightly stricter, not looser.
 - Slide-off and Home are measured once per run (n=1) and logged with Proof.note, not Proof.measure. Their limit check is a separate assertTrue, so a 'MEASURE ... frames_after' line is missing for them in summary.txt. AC-44 only requires the release and power counts.
+
+## 2026-12-02 iter/011-stop-100ms round 2
+- There were no blockers from round 1, so nothing carries over. I found no new blocker in the fix diff (c620a7d..HEAD).
+- BedViewModel.press: a motor key started by anything other than a touch on the window (accessibility actions, or Compose test injection that bypasses Activity.dispatchTouchEvent) has no finger to bind. It logs why=no-finger and stops at once. That fails safe, but it means those paths can never move the bed.
+- BedViewModel.press: a very quick tap on a motor key (lifted before the BLE thread runs bind) now sends only a STOP and no motor frame. That is safe, but it changes behaviour without an AC for it.
+- TouchGuard: ending the hold when a second finger goes down anywhere rests on ✏️ A-31, which the owner has not confirmed yet.
+- BedViewModel.onEvent: the unbind on every event except a motor Started relies on BedController's pre-emption STOP not firing Stopped. If that changes, a new hold would be unbound right after bind and the watchdog would stop it within 300 ms. That fails safe.
