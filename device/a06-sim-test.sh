@@ -13,7 +13,7 @@
 #     dev.santi.bed.sim.HoldTest     5.5 min  1/5/15 s holds on every motor key + one 65 s hold (60 s cap)
 #     dev.santi.bed.sim.StopLatencyTest 1.5 min release->STOP over 24 random holds, power button mid-hold x6
 #                                    (turns the screen off and back on; the A06's Extend Unlock skips the PIN)
-#     dev.santi.bed.sim.CutGestureTest  1 min  hub c1b with adb input (DOWN, tap PARAR, UP), CANCEL and a second
+#     dev.santi.bed.sim.CutGestureTest  1 min  hub c1b as a real second finger (hold Subir cabeza, pointer 1 on PARAR), CANCEL and a second
 #                                    finger mid-hold, 3 each: STOP <= 100 ms after the cut + a cancel= line
 #     dev.santi.bed.sim.TextFitSelfTest 5 s   the "cut label" check catches a label cut on purpose
 #   Everything: about 12 minutes. summary.txt lists the MEASURE lines (worst cases) and [assumption] WARN lines. Animations are turned off during the run and restored after.

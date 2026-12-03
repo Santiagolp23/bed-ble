@@ -20,6 +20,7 @@ if [[ $STACK == *android* ]]; then
   step "no hard-coded UI text in Kotlin" "$ROOT/checks/lib/no-hardcoded-text.sh"
   step "device test strings exist" "$ROOT/checks/lib/device-desc.sh"
   step "device test names are dex-safe" "$ROOT/checks/lib/dex-test-names.sh"
+  step "device tests inject coherent touch streams" "$ROOT/checks/lib/coherent-injection.sh"
 fi
 [[ -z $STACK ]] && { echo "no package.json, pyproject.toml or settings.gradle.kts found"; exit 1; }
 finish fast
