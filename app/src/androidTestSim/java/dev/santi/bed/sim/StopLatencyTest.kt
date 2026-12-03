@@ -58,16 +58,20 @@ class StopLatencyTest {
     }
 
     /**
-     * 6 power-button presses mid-hold (random 0.5-1.4 s into a Subir cabeza hold). Latency from just before the power
-     * key to the STOP; any HEAD_UP frame after the key counts. Also logs when the screen stopped being interactive
-     * (Android's share of the delay). Then wakes the phone and dismisses the keyguard (the A06 has Extend Unlock).
+     * 6 power-button presses mid-hold (random 0.5-1.4 s into a Subir cabeza hold). Owner decision 2026-12-02 (option 1,
+     * /mnt/shared/bed/decision-ac42-2026-12-02.md): the end is the first screen-off signal Android gives the app
+     * (`life=screen-off`, `life=focus=false` or `life=stop`, app log with uptime), not the key. Pass: signal -> STOP
+     * <= 100 ms and no HEAD_UP after the STOP. Key -> STOP, frames after the key and key -> screen-not-interactive
+     * are logged as info only (Android's share). Then wakes the phone and dismisses the keyguard (A06 Extend Unlock).
      */
     @Test
-    fun `AC-42 AC-44 power button mid-hold stops at once`() {
+    fun `AC-42 AC-44 power button mid-hold stops at once after Android's screen-off signal`() {
         val pm = instr.targetContext.getSystemService(PowerManager::class.java)
         val latencies = mutableListOf<Long>()
+        val keyLatencies = mutableListOf<Long>()
         val offDelays = mutableListOf<Long>()
         var after = 0
+        var afterKey = 0
         try {
             repeat(PRESSES) { i ->
                 if (i > 0) rule.connected()
@@ -84,9 +88,12 @@ class StopLatencyTest {
                 touch.abandon()
                 val frames = framesBetween(keyAt, now())
                 val stop = frames.firstOrNull { it.name == "STOP" } ?: fail("power press #$i: no STOP at all")
-                latencies += stop.t - keyAt
+                val signal = screenOffSignal(keyAt) ?: fail("power press #$i: no life=screen-off/focus=false/stop line")
+                latencies += stop.t - signal
+                keyLatencies += stop.t - keyAt
                 if (offAt > 0) offDelays += offAt - keyAt
-                after += frames.count { it.name == "HEAD_UP" && it.t > keyAt }
+                after += frames.count { it.name == "HEAD_UP" && it.t > stop.t }
+                afterKey += frames.count { it.name == "HEAD_UP" && it.t > keyAt }
                 wake()
             }
         } finally {
@@ -94,8 +101,16 @@ class StopLatencyTest {
         }
         Proof.note("MEASURE power->screen-not-interactive n=${offDelays.size} worst=${offDelays.maxOrNull()} all=$offDelays " +
             "[measured: n=${offDelays.size}, PowerManager.isInteractive polled every 2 ms]")
-        Proof.measure("power->STOP", latencies, after, LIMIT_MS, "seed=$seed")
+        Proof.note("MEASURE (info, not a fail) power-key->STOP n=${keyLatencies.size} worst=${keyLatencies.maxOrNull()} all=$keyLatencies " +
+            "motor_frames_after_key=$afterKey (not a fail: owner decision 2026-12-02) [measured: n=${keyLatencies.size}, sim bed on this phone]")
+        Proof.measure("screen-off-signal->STOP", latencies, after, LIMIT_MS, "seed=$seed (frames counted after the STOP)")
     }
+
+    /** Uptime of the first screen-off signal the app logged after [since]: `BedUi life=screen-off|focus=false|stop at=N`. */
+    private fun screenOffSignal(since: Long): Long? =
+        device.executeShellCommand("logcat -d -v raw -s BedUi:I").lines().mapNotNull { line ->
+            Regex("""life=(screen-off|focus=false|stop) at=(\d+)""").find(line)?.groupValues?.get(2)?.toLong()
+        }.filter { it >= since }.minOrNull()
 
     private fun wake() {
         val pm = instr.targetContext.getSystemService(PowerManager::class.java)

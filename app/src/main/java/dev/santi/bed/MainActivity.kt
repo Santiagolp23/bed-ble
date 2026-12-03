@@ -75,5 +75,6 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Lifecycle on the BedUi log, so device runs show when and why STOPs come from the app leaving the screen. */
-    private fun life(what: String) = Log.i("BedUi", "life=$what")
+    /** `at=` (uptime ms) lets the phone test measure STOP from Android's screen-off signal (AC-42, owner 2026-12-02). */
+    private fun life(what: String) = Log.i("BedUi", "life=$what at=${android.os.SystemClock.uptimeMillis()}")
 }
