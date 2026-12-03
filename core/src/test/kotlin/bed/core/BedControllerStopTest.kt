@@ -51,7 +51,7 @@ class BedControllerStopTest {
     }
 
     @Test
-    fun `AC-4 cancel during the release delay sends STOP at once and drops the delayed one`() {
+    fun `AC-4 AC-41 cancel right after a release still sends STOP at once and nothing is left pending`() {
         rig.ctl.press(HEAD_UP)
         rig.sched.advanceTo(400)
         rig.ctl.release(HEAD_UP)

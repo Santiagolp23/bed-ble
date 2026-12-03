@@ -18,12 +18,12 @@ class StopQueryTest {
     }
 
     @Test
-    fun `AC-40 a query 200 ms after the release STOP`() {
+    fun `AC-40 AC-41 a query 200 ms after the release STOP, which goes out at the release`() {
         ctl.press(BedCommand.HEAD_UP)
         rig.sched.advanceTo(1_000)
-        ctl.release(BedCommand.HEAD_UP) // STOP at 1200
+        ctl.release(BedCommand.HEAD_UP) // STOP at 1000 (AC-41: no release delay)
         rig.sched.advanceTo(3_000)
-        assertEquals(1_400L, queries.last())
+        assertEquals(1_200L, queries.last())
     }
 
     @Test
