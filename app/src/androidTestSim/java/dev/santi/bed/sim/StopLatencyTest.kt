@@ -65,7 +65,7 @@ class StopLatencyTest {
      * are logged as info only (Android's share). Then wakes the phone and dismisses the keyguard (A06 Extend Unlock).
      */
     @Test
-    fun `AC-42 AC-44 power button mid-hold stops at once after Android's screen-off signal`() {
+    fun `AC-42 AC-44 power button mid-hold stops at once after the screen-off signal`() {
         val pm = instr.targetContext.getSystemService(PowerManager::class.java)
         val latencies = mutableListOf<Long>()
         val keyLatencies = mutableListOf<Long>()
