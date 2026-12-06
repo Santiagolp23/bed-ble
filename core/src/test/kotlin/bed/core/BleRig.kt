@@ -72,6 +72,10 @@ class RemoteRig(timing: Timing = Timing()) {
     val sent = mutableListOf<Pair<Long, String>>()
     var onWrite: (String) -> Unit = {}
 
+    /** Every write tried, with whether the stack took it (called before [onWrite]). */
+    var onAttempt: (hex: String, ok: Boolean) -> Unit = { _, _ -> }
+    var onEvent: (ControllerEvent) -> Unit = {}
+
     private val retry = WriteRetry(mayMove = { remote.mayMove(it) }, sleep = looper::sleep)
     val remote: BedRemote = BedRemote(
         queue = looper,
@@ -83,12 +87,15 @@ class RemoteRig(timing: Timing = Timing()) {
         ready = { ready },
         screenOn = { screenOn },
         timing = timing,
+        onEvent = { onEvent(it) },
     )
 
     init { remote.onConnected(true) }
 
     private fun write(hex: String): Boolean {
-        if (looper.now() < refuseUntil) return false
+        val ok = looper.now() >= refuseUntil
+        onAttempt(hex, ok)
+        if (!ok) return false
         sent += looper.now() to hex
         onWrite(hex)
         return true
