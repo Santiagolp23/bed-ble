@@ -45,6 +45,11 @@ Lifting a finger is not a stop. **Fresh press** = a finger that went down after 
 - **GIVEN** the BLE thread busy and a motor key or preset already touched and queued
 - **WHEN** PARAR is touched (the key's finger still down or not)
 - **THEN** no motor or preset frame goes out after PARAR. Same for every other stop.
+- **Owner decision 2026-12-06 (option 1 of 2, `/mnt/shared/bed/decision-stop-load-2026-12-06.md`):** the 100 ms STOP limit (spec 011) applies
+  with the phone under normal load. Under artificial CPU overload the time is measured and reported as information; it never
+  fails. What still blocks at any load: the bed must stop, and nothing may keep moving after PARAR's STOP.
+  v0.1.93: no load worst 3 ms (n=65); 24 processes 151 ms motor (n=7), 171 ms preset (n=4); 64 processes 705 ms preset (n=5)
+  [measured: A06 + sim bed, `/mnt/shared/bed/device-proof/0.1.93-sim/hub-test-0.1.93.md`].
 
 ### AC-75: A finger still down after a stop does nothing
 - Not while it stays down, not when it lifts (preset), not after a (re)connect, not when another finger lifts.

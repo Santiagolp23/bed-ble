@@ -80,6 +80,9 @@
 - A second finger landing outside every motor key (PARAR, a preset, a massage key, a caption, empty space) ends
   every hold at once (`why=new-down`, as A-31 today). PARAR keeps its own action (STOP + massage off).
 - `TouchGuard.onTouch(POINTER_DOWN, id, onMotorKey = true)` with one hold bound does not end it.
+- **Owner decision 2026-12-06 (`/mnt/shared/bed/decision-stop-load-2026-12-06.md`):** the 100 ms STOP limit (spec 011) applies with the
+  phone under normal load; under artificial CPU overload the time is only reported and never fails. At any load it still
+  blocks if the bed does not stop or anything keeps moving after PARAR's STOP. Measurements: spec 017, AC-74.
 
 ### AC-58: Max two motor keys; a third finger stops everything
 - A third finger down anywhere while a hold is bound ends every hold at once (`why=third-finger`), and its press, if
