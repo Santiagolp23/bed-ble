@@ -85,4 +85,6 @@ yes_ "AC-68 FOCUS-ABORT: summary.txt STARTS with the ABORTADA reason" \
   '[[ $(head -1 "$T"/fabort/out/0.1.40-sim/*/summary.txt 2>/dev/null) == "ABORTADA: foco robado por SearcleTip"* ]]' fabort
 yes_ "AC-68 FOCUS-ABORT: the runner crash is labelled as the guard, not a crash" \
   'grep -q "ended by the focus guard on purpose" "$T"/fabort/out/0.1.40-sim/*/summary.txt && ! grep -q "crashed or was cut short" "$T"/fabort/out/0.1.40-sim/*/summary.txt' fabort
+# Spec 016 AC-71..AC-73 (FAIL or ABORTADA) are in their own file.
+bash device/test/guard-smoke.sh || FAILED=1
 exit $FAILED

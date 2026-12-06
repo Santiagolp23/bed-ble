@@ -1,89 +1,22 @@
 package dev.santi.bed.testkit
 
+import dev.santi.bed.testkit.Tokens.CIRCLE
+import dev.santi.bed.testkit.Tokens.LAUNCHER
+import dev.santi.bed.testkit.Tokens.NULL
+import dev.santi.bed.testkit.Tokens.REAL
+import dev.santi.bed.testkit.Tokens.SEARCLE
+import dev.santi.bed.testkit.Tokens.SIM
 import org.junit.Test
-import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * Spec 015 AC-67 / A-39 / A-40: the on-device focus guard, on the JVM with a fake adb shell.
- *
- * The window tokens are the REAL ones from the A06 logcat (device/test/fixtures/a06-v0.1.73-focus-logcat.txt).
- * Two are derived, not captured: the real app's token (the sim token with `dev.santi.bed.sim/` -> `dev.santi.bed/`)
- * and the SearcleTip token (same AOSP layout, name as the hub recorded it; A-40 says it was not captured yet).
+ * Spec 015 AC-67 / A-39 / A-40, as changed by spec 016 AC-71: the on-device focus guard, on the JVM with a fake
+ * phone (FocusGuardSupport.kt). FocusGuardCrashTest has the FAIL or ABORTADA decision.
  */
 class FocusGuardTest {
-    private companion object {
-        val TOKENS: List<String> by lazy {
-            val text = fixture("device/test/fixtures/a06-v0.1.73-focus-logcat.txt").readText()
-            Regex("""Window\{[0-9a-f]+ u0 [^}]+\}""").findAll(text).map { it.value }.distinct().toList()
-        }
-        val SIM: String by lazy { TOKENS.single { " u0 dev.santi.bed.sim/" in it } }
-        val LAUNCHER: String by lazy { TOKENS.single { " u0 com.sec.android.app.launcher/" in it } }
-        val REAL: String by lazy { SIM.replace(" u0 dev.santi.bed.sim/", " u0 dev.santi.bed/") }
-        const val SEARCLE = "Window{5d3a9c1 u0 SearcleTip}"
-        const val NULL = "null"
-
-        /** Finds a repo file from Gradle's working dir (the module) or the repo root. */
-        fun fixture(path: String): File {
-            var dir: File? = File(System.getProperty("user.dir")).absoluteFile
-            while (dir != null) {
-                val f = File(dir, path)
-                if (f.isFile) return f
-                dir = dir.parentFile
-            }
-            fail("fixture not found: $path")
-        }
-
-        fun name(token: String): String = token.substringAfter(" u0 ").removeSuffix("}")
-    }
-
-    /** One `dumpsys window` reply with [focus] as mCurrentFocus, around other windows like the real output. */
-    private fun dumpsys(focus: String): String = listOf(
-        "WINDOW MANAGER WINDOWS (dumpsys window windows)",
-        "  Window #0 $LAUNCHER:",
-        "    mDisplayId=0 rootTaskId=1 mSession=Session{1234 1446:u0a10123} mClient=android.os.BinderProxy@1",
-        "  mGlobalConfiguration={1.0 ?mcc?mnc [es_ES] ldltr sw360dp w360dp h736dp}",
-        "  mCurrentFocus=$focus",
-        "    isKeyguardShowing=false",
-    ).joinToString("\n")
-
-    /**
-     * Fake phone: [focusAt] gives the focused token for (time ms, BACKs so far). Records BACKs with their time,
-     * saved dumps, log lines and every dumpsys read time.
-     */
-    private class Phone(val focusAt: (now: Long, backs: Int) -> String) {
-        var t = 0L
-        val backTimes = mutableListOf<Long>()
-        val reads = mutableListOf<Long>()
-        val readsBeforeBack = mutableListOf<Int>() // how many dumpsys reads had happened when each BACK was sent
-        val saved = mutableListOf<Pair<Int, String>>()
-        val logs = mutableListOf<String>()
-        val backs get() = backTimes.size
-    }
-
-    private fun guard(p: Phone) = FocusGuard(
-        dumpsys = {
-            p.reads += p.t
-            if (p.reads.size > 10_000) fail("dumpsys read 10000 times: the guard never gives up")
-            dumpsys(p.focusAt(p.t, p.backs))
-        },
-        back = { p.backTimes += p.t; p.readsBeforeBack += p.reads.size },
-        save = { attempt, dump -> p.saved += attempt to dump },
-        log = { p.logs += it },
-        sleep = { ms -> p.t += ms },
-        now = { p.t },
-    )
-
-    private fun ensure(p: Phone): FocusResult = guard(p).ensure()
-
-    private fun assertOk(r: FocusResult, backs: Int) {
-        if (r !is FocusResult.Ok) fail("want Ok($backs), got $r")
-        assertEquals(backs, r.backs, "backs in $r")
-    }
-
     @Test
     fun `AC-67 the fixture gives the real tokens`() {
         assertTrue(SIM.startsWith("Window{8215e34 u0 dev.santi.bed.sim/"), SIM)
@@ -107,11 +40,9 @@ class FocusGuardTest {
     }
 
     @Test
-    fun `AC-67 the real app focused gives Ok 0 with no BACK`() {
+    fun `AC-71 the real app focused is not ours and gives Fail with no BACK`() {
         val p = Phone { _, _ -> REAL }
-        assertOk(ensure(p), 0)
-        assertEquals(0, p.backs)
-        assertTrue(p.saved.isEmpty(), "saved: ${p.saved}")
+        assertFail(p, ensure(p))
     }
 
     @Test
@@ -169,12 +100,17 @@ class FocusGuardTest {
     }
 
     @Test
-    fun `A-39 the launcher focused for more than 2 s gets a BACK, never before 2 s`() {
-        val p = Phone { _, backs -> if (backs == 0) LAUNCHER else SIM }
-        assertOk(ensure(p), 1)
-        assertEquals(1, p.backs)
-        assertTrue(p.backTimes[0] >= 2000, "BACK at ${p.backTimes[0]} ms, before the 2 s settle")
-        assertTrue(p.logs.any { "FOCUS-GUARD try=1 focus=${name(LAUNCHER)}" in it }, "logs: ${p.logs}")
+    fun `AC-71 the launcher focused for more than 2 s gives Fail with no BACK, never before 2 s`() {
+        val p = Phone { _, _ -> LAUNCHER }
+        assertFail(p, ensure(p))
+        assertTrue(p.t >= 2000, "gave up at ${p.t} ms, before the 2 s settle")
+    }
+
+    @Test
+    fun `AC-71 a null focus for more than 2 s gives Fail with no BACK`() {
+        val p = Phone { _, _ -> NULL }
+        assertFail(p, ensure(p))
+        assertTrue(p.t >= 2000, "gave up at ${p.t} ms, before the 2 s settle")
     }
 
     @Test
@@ -200,29 +136,17 @@ class FocusGuardTest {
     }
 
     @Test
-    fun `AC-67 isApp accepts the real and the sim app only`() {
+    fun `AC-71 isApp accepts the sim app only`() {
         assertTrue(FocusGuard.isApp(name(SIM)), name(SIM))
-        assertTrue(FocusGuard.isApp(name(REAL)), name(REAL))
-        assertTrue(!FocusGuard.isApp("SearcleTip"))
-        assertTrue(!FocusGuard.isApp(name(LAUNCHER)))
-        assertTrue(!FocusGuard.isApp(null))
+        val others = listOf(name(REAL), "dev.santi.bed.simulator/x", "dev.santi.bed.sim", "dev.santi.bed.sim.test/x",
+            "Application Error: dev.santi.bed.sim", "x dev.santi.bed.sim/y", "SearcleTip", name(LAUNCHER), "", null)
+        others.forEach { assertTrue(!FocusGuard.isApp(it), "not our app: $it") }
     }
 
     // Hub 0.1.77: REAL full `dumpsys window` captures from the A06 with the scrcpy mirror open. Display 11 (scrcpy,
     // focus null) is listed before display 0 (the real focus); mTopFocusedDisplayId=0.
-    private val dumpApp by lazy { fixture("device/test/fixtures/a06-v0.1.77-dumpsys-window-app.txt").readText() }
-    private val dumpCircle by lazy { fixture("device/test/fixtures/a06-v0.1.77-dumpsys-window-circle.txt").readText() }
-    private val circle = "com.google.android.googlequicksearchbox/com.google.android.apps.lens.ContextualSearchEntrypoint"
-
-    /** A guard over raw dumps: [dumpFor] gives the reply for the number of BACKs so far. */
-    private fun ensureRaw(p: Phone, dumpFor: (backs: Int) -> String): FocusResult = FocusGuard(
-        dumpsys = { p.reads += p.t; if (p.reads.size > 10_000) fail("never gives up"); dumpFor(p.backs) },
-        back = { p.backTimes += p.t; p.readsBeforeBack += p.reads.size },
-        save = { attempt, dump -> p.saved += attempt to dump },
-        log = { p.logs += it },
-        sleep = { ms -> p.t += ms },
-        now = { p.t },
-    ).ensure()
+    private val dumpApp by lazy { repoFile("device/test/fixtures/a06-v0.1.77-dumpsys-window-app.txt").readText() }
+    private val dumpCircle by lazy { repoFile("device/test/fixtures/a06-v0.1.77-dumpsys-window-circle.txt").readText() }
 
     @Test
     fun `AC-67 real A06 dump with the scrcpy display first reads display 0 the app`() {
@@ -232,7 +156,7 @@ class FocusGuardTest {
 
     @Test
     fun `AC-67 real A06 dump with Circle to Search reads its window`() {
-        assertEquals(circle, FocusGuard.focus(dumpCircle))
+        assertEquals(CIRCLE, FocusGuard.focus(dumpCircle))
     }
 
     @Test
@@ -258,7 +182,7 @@ class FocusGuardTest {
         val p = Phone { _, _ -> SIM }
         assertOk(ensureRaw(p) { backs -> if (backs == 0) dumpCircle else dumpApp }, 1)
         assertEquals(1, p.backs)
-        assertTrue(p.logs.any { "FOCUS-GUARD try=1 focus=$circle" in it }, "logs: ${p.logs}")
+        assertTrue(p.logs.any { "FOCUS-GUARD try=1 focus=$CIRCLE" in it }, "logs: ${p.logs}")
     }
 
     @Test
