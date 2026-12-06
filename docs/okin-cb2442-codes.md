@@ -38,3 +38,10 @@ Protocol matches ha-adjustable-bed "SmartBed / CB24" (docs/beds/smartbed.md); he
 |---|---|---|
 | ALL MASSAGE OFF (absolute, not a toggle) | 05020200000000 | ha-adjustable-bed CB24 "all massage off" (key 0x02000000), confirmed by Lucid L600 / Amada owners. Unverified on CB2442: PARAR sends it. |
 | STATUS QUERY | 00b0 | Official app sends it after massage keys; replies on 6e400003. Reply format unknown: app logs them (logcat tag `BedNotify`). |
+
+## Memory save (research, spec 014, 2026-12-05; not tried)
+- No save frame in our captures; the app's MEMORY key is recall only (`05020001000000`).
+- ha-adjustable-bed lists no save frame for the CB24 family: "a 5.2 s hold is the receiver's save gesture", and
+  repeating recall for saves is "unverified". It also lists a 2nd memory recall `05020004000000`.
+  [source: https://raw.githubusercontent.com/kristofferR/ha-adjustable-bed/main/docs/beds/smartbed.md]
+- Whether holding recall 5.2 s saves on this box: [assumption], untried (it would overwrite the stored position).

@@ -99,8 +99,9 @@ fun ColumnScope.PositionsPanel(ui: UiState, enabled: Boolean, vm: BedActions) {
         }
     }
     KeyRow {
-        Preset(BedCommand.LOUNGE, enabled, vm, R.string.key_lounge, small = true) { KeyText(stringResource(R.string.key_lounge), it, 14) }
-        Preset(BedCommand.TV_PC, enabled, vm, R.string.key_tv, small = true) { KeyText(stringResource(R.string.key_tv), it, 14) }
+        // Same look as the row above (spec 014 AC-62): they were 40 dp, Medium, 14 sp and looked fainter.
+        Preset(BedCommand.LOUNGE, enabled, vm, R.string.key_lounge) { KeyText(stringResource(R.string.key_lounge), it, 15, bold = true) }
+        Preset(BedCommand.TV_PC, enabled, vm, R.string.key_tv) { KeyText(stringResource(R.string.key_tv), it, 15, bold = true) }
     }
 }
 
@@ -137,14 +138,12 @@ private fun RowScope.Preset(
     enabled: Boolean,
     vm: BedActions,
     desc: Int,
-    small: Boolean = false,
     content: @Composable (Color) -> Unit,
 ) {
-    val h = if (small) 40.dp else 52.dp
     TapKey(
         enabled,
         { vm.press(cmd) },
-        Modifier.weight(1f).height(h).testTag(keyTag(cmd)),
+        Modifier.weight(1f).height(52.dp).testTag(keyTag(cmd)),
         description = stringResource(desc),
         content = content,
     )
@@ -251,20 +250,29 @@ private fun LevelKey(
 
 /**
  * Temporizador: shows the minutes left. The bed cycles 10 -> 20 -> 30 -> off, so at 30 the key says
- * the next tap turns massage off.
+ * the next tap turns massage off. While massage is off the bed ignores it (like the remote's TIMER), so the key
+ * looks dimmed with a hint, but still sends its code (spec 014 AC-63, A-37).
  */
 @Composable
 private fun TimerKey(status: MassageStatus, enabled: Boolean, vm: BedActions, modifier: Modifier) {
     val left = status.remainingSec?.takeIf { status.on == true && it > 0 }
+    val off = status.on == false
+    val hint = stringResource(R.string.massage_timer_needs_on)
     TapKey(
         enabled, { vm.press(BedCommand.MASSAGE_TIMER) },
         modifier.height(56.dp).testTag(keyTag(BedCommand.MASSAGE_TIMER)),
         lit = left != null,
         description = stringResource(R.string.desc_massage_timer),
+        state = if (off) hint else null,
         fireOnDown = true,
+        dimmed = off,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             KeyText(stringResource(R.string.massage_timer), it, 12, bold = true)
+            if (off) {
+                Text(hint, color = it, fontSize = 11.sp, lineHeight = 12.sp, maxLines = 1, softWrap = false,
+                    modifier = Modifier.testTag("massage_timer_hint"))
+            }
             if (left != null) {
                 // Tight line heights: the theme's 24 sp line height cut the third line at every font size (hub v0.1.59).
                 Text(
