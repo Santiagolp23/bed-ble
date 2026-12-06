@@ -99,6 +99,13 @@
 - BedViewModel.kt:280: the comment says the maxima are n=1, but since spec 015 they are the lower of two readings.
 
 ## 2026-12-06 iter/016-close, extra read-only pass over specs 013-015 (30df8c8..fe5110b): 0 blocking
-- BedViewModel.press() is queued with post, PARAR/stop jump the queue: a motor key and PARAR touched almost together while the BLE thread is blocked (send retries) could start the key's motor after the PARAR, until that finger lifts. Same ordering since spec 008. Not fixed here.
+- BedViewModel.press() is queued with post, PARAR/stop jump the queue: a motor key and PARAR touched almost together while the BLE thread is blocked (send retries) could start the key's motor after the PARAR, until that finger lifts. Same ordering since spec 008. Not fixed here (fixed in spec 017).
 - Two races can stop both motors when only one of two fingers lifts (fails safe).
 - A-33 (the box stops a motor as soon as its bit leaves the frame) is only modelled in the simulator.
+
+## 2026-12-06 iter/017-parar-wins round 1
+- core BedRemote.pressNow: if finger A's press (HEAD_UP) is queued or held and finger B taps FOOT_UP and lifts before the BLE thread runs B's press, bind() fails and controller.cancel() stops A as well. A's press does go out first, and the AC-77 test only requires that one frame. This fails safe and was already logged in the 016 pass.
+- app BedViewModel/HoldKey: after PARAR, an old spent finger that slides off its key still triggers vm.stop("gesture"), which also stops a fresh hold by another finger. The spec lists 'slid off' as a stop, so it is consistent, but the owner may notice it.
+- core TouchGuard.tapping(): a preset press with no raw event in progress counts as fresh (TalkBack rule). Safety for real touches therefore relies on Compose calling onClick synchronously inside dispatchTouchEvent, so a Compose upgrade that defers clicks would reopen AC-75 for presets.
+- core WriteRetry: a stop landing between the mayMove check and the write cannot be caught. That frame goes out and the STOP follows right after.
+- The diff range starts at 4b61b90 and includes specs 011-016. Those were read mainly where they touch the stop and press path.
