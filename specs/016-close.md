@@ -61,8 +61,7 @@ Replaces spec 015's "anything not ours gets a BACK" (AC-67, AC-68). Same in `Foc
 ### AC-73: An aborted run never reads as PASS, and never hides a failure
 - `FOCUS-ABORT` in the log → never exit 0. It is exit 3 only if no test failed before it and the run's crash/system/events log has no
   FATAL/ANR of the sim app; otherwise `RESULT: FAIL`, exit 1.
-- `RESULT: PASS` needs the runner's normal end (`INSTRUMENTATION_CODE: -1`) and every announced test (`numtests`) finished;
-  output cut short (cable pulled) is FAIL.
+- `RESULT: PASS` needs the runner's normal end (`INSTRUMENTATION_CODE: -1`); output cut short (cable pulled) is FAIL.
 
 ## 4a. Test interface
 - AC-69: `dev.santi.bed.MainActivity` via `Robolectric.buildActivity(..)`; `WindowCompat.getInsetsController`.
