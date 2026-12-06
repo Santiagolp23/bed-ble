@@ -26,17 +26,18 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
 
 ## Run / check (tiers)
 - **fast** `checks/fast` (<20 s, offline): spec coverage, file length, core tests (kotlinc + JUnitLite), copy sync.
-- **standard** `checks/standard` (~2 min, JVM): fast + real & sim APKs, the sim on-device suite (built, not run),
-  lint, Robolectric UI tests for both flavors, permission allowlist, device scripts vs fake adbs.
+- **standard** `checks/standard` (~4.5 min): fast + real & sim APKs, the sim on-device suite (built, not run),
+  lint, Robolectric UI tests, permission allowlist, device scripts vs fake adbs.
 - **device-sim** (hub, A06, REQUIRED before any owner hand-off): `device/a06-sim-test.sh` installs `bed-sim.apk`
   ("Cama SIMULADO", `dev.santi.bed.sim`, a `FakeBed` inside, never the real bed) + `bed-sim-test.apk` and runs
   `app/src/androidTestSim` on the phone (~12 min; `--class` for pieces), with video, a per-hold evidence table and
   `BedProof` MEASURE lines (worst end → STOP; limit 100 ms, spec 011; [assumption] limits only WARN).
   Tests touch like a finger (`SystemTouch`, UiAutomation).
-  Exit 3 = ABORTADA (system window kept focus after BACK x3, spec 015).
+  Exit 3 = ABORTADA (known pop-up kept focus after BACK x3); any doubt is FAIL (spec 016).
   Explore: `device/a06-hold.sh HEAD_UP 15` prints the simulated bed's frame timeline.
 - **real-bed smoke** (optional, owner-approved): `device/a06-test.sh`, massage keys + light only, short.
-- `checks/publish` also copies `bed-sim.apk`, `bed-sim-test.apk` and the scripts there.
+- `checks/publish` also copies `bed-sim.apk`, `bed-sim-test.apk` and the scripts there; refuses unless page = APK version
+  (versionName = commit count at build: commit, build, publish).
 - Device fixtures must be REAL captures (`device/test/fixtures/`), never hand-written (spec 005).
 - Toolchain in `~/.local/opt` (`checks/lib/ensure-*.sh`); JVM tools need the proxy as flags (`checks/lib/gradle.sh`).
 
@@ -45,12 +46,11 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
 - The box takes ONE BLE connection; we drop it in `onStop` so the OKIN app can connect.
 - Android drops scans after 5 starts in 30 s: always go through `ScanPacer`.
 - CI workflow is parked at `ci/github-ci.yml`: deploy keys cannot push `.github/workflows` (ADR 0010).
-- UI tests: Robolectric (`app/src/test`), write `proof/screenshots/*.png`; no emulator (no KVM).
+- UI tests: Robolectric (`app/src/test`) → `proof/screenshots/*.png`; no emulator.
 
 ## Verification (read VERIFY.md)
 - One iteration = one spec `specs/NNN-slug.md` (lane spike | fast | formal) on branch `iter/NNN-slug`.
 - Order: spec + assumptions approved → `test-writer` agent (not for spikes) → implement until `checks/fast`
   is green → `checks/standard` → `verify-app` agent → owner test → adjustments → `checks/review` → `checks/merge`.
 - After every change: `checks/fast` (<30s). The Stop hook blocks finishing while it is red.
-- Merge only with checks green and the automatic review clean.
 - Never edit `docs/RULES.md` or a ✏️ assumption without asking (NEEDS).

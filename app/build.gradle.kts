@@ -67,6 +67,11 @@ android {
     }
 }
 
+// The phone-suite APK gets the app's versionName too (src/androidTestSim/AndroidManifest.xml): checks/publish compares it.
+androidComponents {
+    onVariants { it.androidTest?.manifestPlaceholders?.put("bedVersion", "0.1.$commitCount") }
+}
+
 kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }

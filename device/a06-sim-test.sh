@@ -15,6 +15,7 @@
 #                                    (turns the screen off and back on; the A06's Extend Unlock skips the PIN)
 #     dev.santi.bed.sim.CutGestureTest  1 min  hub c1b as a real second finger (hold Subir cabeza, pointer 1 on PARAR), CANCEL and a second
 #                                    finger mid-hold, 3 each: STOP <= 100 ms after the cut + a cancel= line
+#     dev.santi.bed.sim.SystemBarsTest  10 s   light status bar icons in both phone themes (changes the theme, restores it)
 #     dev.santi.bed.sim.TextFitSelfTest 5 s   the "cut label" check catches a label cut on purpose
 #     dev.santi.bed.sim.MultiHoldTest  ~4 min  two motor keys at once (spec 013): all 28 pairs, release one, PARAR/preset/3rd finger, 60 s cap
 #   Everything: about 16 minutes. summary.txt lists the MEASURE lines (worst cases) and [assumption] WARN lines. Animations are turned off during the run and restored after.
@@ -22,8 +23,9 @@
 # Records the screen (3-minute segments, adb screenrecord's limit) and pulls videos, logcat, the raw
 # instrumentation output and a JUnit XML into /d/exchange/bed/device-proof/<version>-sim/<date-time>[-<classes>]/.
 # Env: ADB (default "/c/Program Files/platform-tools/adb.exe"), OUT_ROOT (default /d/exchange/bed/device-proof).
-# Exit: 0 PASS, 1 FAIL, 2 refused (locked phone, no phone, missing APK), 3 ABORTADA: a system window kept the focus
-# (spec 015: BACK x3 failed, before the suite or inside it), so the run says nothing about the app.
+# Exit: 0 PASS, 1 FAIL, 2 refused (locked phone, no phone, missing APK), 3 ABORTADA: a known system pop-up kept the
+# focus after BACK x3 with the app alive and no crash (specs 015, 016), so the run says nothing about the app. Any doubt
+# (launcher, null, crash dialog, unknown window) is FAIL.
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
 
@@ -74,13 +76,16 @@ restore_anim() { for k in "${ANIM_KEYS[@]}"; do v=${ANIM_WAS[$k]}; [[ $v == null
 # adb processes piled up (hub v0.1.52, 14 left). Clear and enlarge the buffer now, dump it once at the end.
 adb logcat -G 16M >/dev/null 2>&1
 adb logcat -c
+adb logcat -b crash,system,events -c  # plain -c leaves the events buffer: an old crash would count as today's
 FONT_WAS=$(sh_ settings get system font_scale)
+NIGHT_WAS=$(sh_ cmd uimode night | sed -n 's/^Night mode: \([a-z_]*\).*/\1/p')
 # Screen recording in 3-minute segments until the suite ends.
 ( n=0; while :; do n=$((n + 1)); sh_ screenrecord --time-limit 180 "/sdcard/bed-sim-$n.mp4" >/dev/null 2>&1 || break; done ) &
 REC_PID=$!
 cleanup() {
   kill "$REC_PID" 2>/dev/null; sh_ pkill -INT screenrecord >/dev/null 2>&1; restore_anim
   [[ -n $FONT_WAS && $FONT_WAS != null ]] && sh_ settings put system font_scale "$FONT_WAS"  # ScreenTest changes it
+  [[ -n $NIGHT_WAS ]] && sh_ cmd uimode night "$NIGHT_WAS" >/dev/null  # SystemBarsTest changes it
 }
 trap cleanup EXIT
 
@@ -88,11 +93,15 @@ trap cleanup EXIT
 FG_DIR="/sdcard/Android/data/$PKG/files/focus-guard"  # the on-device guard's dumps (SimTestSupport.guardFocus)
 sh_ rm -rf "$FG_DIR" >/dev/null
 sh_ am start -W -n "$PKG/dev.santi.bed.MainActivity" >/dev/null
-if STOLEN=$(focus_guard "$OUT"); then sh_ am force-stop "$PKG" >/dev/null
-else
-  echo "ABORTADA: foco robado por $STOLEN (BACK x3; dumpsys in $OUT/focus-guard-*.txt). No test was run." | tee "$OUT/summary.txt"
-  exit 3
-fi
+WHY=$(focus_guard "$OUT"); RC=$?
+case $RC in
+  0) sh_ am force-stop "$PKG" >/dev/null ;;
+  3) { echo "ABORTADA: foco robado por $WHY (BACK x3; dumpsys and screenshots in $OUT/focus-guard-*). No test was run."
+       echo "RESULT: ABORTADA foco robado por $WHY"; } | tee "$OUT/summary.txt"; exit 3 ;;
+  *) sh_ logcat -d -b crash,system,events > "$OUT/crash-log.txt"
+     { echo "FAIL: $WHY (dumpsys, screenshot and crash-log.txt in $OUT). No test was run."
+       echo "RESULT: FAIL"; } | tee "$OUT/summary.txt"; exit 1 ;;
+esac
 
 echo "== running the on-device suite (${CLASS:-all classes, about 8 minutes})"
 ARGS=(-w -r)
@@ -102,6 +111,7 @@ adb shell am instrument "${ARGS[@]}" "$RUNNER" | tr -d '\r' | tee "$OUT/instrume
        /^INSTRUMENTATION_STATUS_CODE: / { c = $2 + 0; if (c == 0) print "  ok   " t; else if (c < 0) print "  FAIL " t; fflush() }'
 cleanup; trap - EXIT; sleep 3
 adb logcat -d -v epoch -s BedSim:I BedUi:I BedNotify:I BedProof:I TestRunner:I > "$OUT/logcat.txt" 2>/dev/null
+sh_ logcat -d -b crash,system,events > "$OUT/crash-log.txt"
 adb pull "$FG_DIR" "$(winpath "$OUT")" >/dev/null 2>&1; sh_ rm -rf "$FG_DIR" >/dev/null
 for f in $(sh_ ls /sdcard/ | grep '^bed-sim-[0-9]*\.mp4$'); do adb pull "/sdcard/$f" "$(winpath "$OUT/$f")" >/dev/null 2>&1; sh_ rm "/sdcard/$f"; done
 
@@ -118,8 +128,19 @@ for f in $(sh_ ls /sdcard/ | grep '^bed-sim-[0-9]*\.mp4$'); do adb pull "/sdcard
     grep -E 'BedProof *: (MEASURE|WARN)' "$OUT/logcat.txt" | sed -E 's/^.*BedProof *: /  /'
   fi
 } > "$OUT/summary.txt"
-# Spec 015 AC-68: the on-device guard ended the run; the counts above are not an app result.
+# The app's own crash or ANR during the run, if any.
+CRASH=$(focus_crash < "$OUT/crash-log.txt")
+[[ -n $CRASH ]] && { sed '/^RESULT: /d' "$OUT/summary.txt"; echo "crash in the app's log: $CRASH"; grep '^RESULT: ' "$OUT/summary.txt"; } > "$OUT/summary.tmp" &&
+  mv "$OUT/summary.tmp" "$OUT/summary.txt"
+# Spec 015 AC-68: the on-device guard ended the run; the counts above are not an app result. Spec 016 AC-73: unless a
+# test had already failed or the app crashed, which stays a FAIL (the runner's cut already made it one).
 ABORT=$(sed -n 's/.*BedProof *: FOCUS-ABORT \(foco robado por .*\)$/\1/p' "$OUT/logcat.txt" | tr -d '\r' | head -1)
+NFAILED=$(sed -n 's/^tests: .* failed: \([0-9]*\) .*/\1/p' "$OUT/summary.txt")
+if [[ -n $ABORT && ( -n $CRASH || $NFAILED != 0 ) ]]; then
+  { echo "FAIL: the app failed before the focus guard ended the run ($ABORT)."
+    sed '/^RESULT: /d' "$OUT/summary.txt"; echo "RESULT: FAIL"; } > "$OUT/summary.tmp" && mv "$OUT/summary.tmp" "$OUT/summary.txt"
+  ABORT=""
+fi
 # The reason goes FIRST; the runner's "Process crashed" is the guard ending the process on purpose (hub 0.1.77).
 if [[ -n $ABORT ]]; then
   { echo "ABORTADA: $ABORT (on-phone focus guard, BACK x3; dumpsys in $OUT/focus-guard/). Not an app failure."

@@ -17,6 +17,7 @@ if [[ $STACK == *py* ]]; then
 fi
 if [[ $STACK == *android* ]]; then
   step "core unit tests (kotlinc, offline)" "$ROOT/checks/lib/core-tests.sh"
+  step "publish refuses a wrong version label" bash -c 'o=$("$0") || { echo "$o"; exit 1; }' "$ROOT/device/test/publish-version.sh"
   step "copy: strings.xml == COPY.md" "$ROOT/checks/lib/copy-sync.sh"
   step "no hard-coded UI text in Kotlin" "$ROOT/checks/lib/no-hardcoded-text.sh"
   step "device test strings exist" "$ROOT/checks/lib/device-desc.sh"

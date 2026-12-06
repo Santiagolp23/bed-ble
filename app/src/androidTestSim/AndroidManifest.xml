@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spec 016 AC-70: the version of the app this suite was built with, checked by checks/publish. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    android:versionName="${bedVersion}" />
