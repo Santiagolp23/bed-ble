@@ -22,6 +22,7 @@ import android.os.Handler
 import bed.core.BedChooser
 import bed.core.FrameSink
 import bed.core.ScanPacer
+import bed.core.WriteRetry
 import dev.santi.bed.BedPrefs
 import java.io.IOException
 import java.util.UUID
@@ -70,6 +71,7 @@ class BleLink(
     override var isReady = false
         private set
 
+    private val writes = WriteRetry()
     private val retry = Runnable { start() }
     private val connectTimeout = Runnable { onConnectFailed() }
     private val release = Runnable { closeGatt() }
@@ -139,11 +141,7 @@ class BleLink(
         val g = gatt
         val c = writeChar
         if (!isReady || g == null || c == null) throw IOException("not connected")
-        repeat(6) {
-            if (write(g, c, frame)) return
-            Thread.sleep(15) // the stack's queue is briefly busy (e.g. STOP right before a new frame)
-        }
-        throw IOException("write failed")
+        writes.send(frame) { write(g, c, it) }
     }
 
     @Suppress("DEPRECATION")

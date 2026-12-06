@@ -13,14 +13,13 @@ import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import bed.core.BedCommand
-import bed.core.BedController
+import bed.core.BedRemote
+import bed.core.BleQueue
 import bed.core.ControllerEvent
 import bed.core.Frames
 import bed.core.HoldQueries
-import bed.core.HoldWatch
 import bed.core.KeyAreas
 import bed.core.PositionPercent
-import bed.core.Kind
 import bed.core.MassageModel
 import bed.core.MassageState
 import bed.core.NotifyLog
@@ -28,7 +27,6 @@ import bed.core.PararPolicy
 import bed.core.StatusDecoder
 import bed.core.StatusPoller
 import bed.core.TouchAction
-import bed.core.TouchGuard
 import bed.core.MassageStatus
 import dev.santi.bed.ble.BedLink
 import dev.santi.bed.ble.LinkCallbacks
@@ -108,7 +106,7 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
         LinkCallbacks(
             onState = ::onLinkState,
             onFound = { list -> _ui.update { it.copy(found = list) } },
-            onLinkLost = { controller.linkLost() },
+            onLinkLost = { remote.linkLost() },
             onNotify = ::onNotify,
         ),
     )
@@ -118,43 +116,37 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
     /** False once the screen goes off (power button, timeout): a hold ends there (spec 011, AC-42). */
     private fun screenOn(): Boolean = power?.isInteractive != false
 
-    private val controller: BedController =
-        BedController(
-            tx,
-            scheduler,
-            mayContinue = ::mayContinue, // checked before every motor frame (the 300 ms tick)
-            onMotorFrame = { if (Links.HOLD_QUERIES) holdQueries.onMotorFrame() },
-            onStopSent = { holdQueries.onStop() },
-            listener = ::onEvent,
-        )
+    private val queue = object : BleQueue {
+        override fun post(block: () -> Unit) { handler.post(block) }
+        override fun postFirst(block: () -> Unit) { handler.postAtFrontOfQueue(block) }
+    }
 
-    /** Positions keep updating during a hold: one query a second, between motor frames (spec 009). */
-    private val holdQueries = HoldQueries(scheduler, holding = { controller.held.isNotEmpty() }, sendQuery = ::sendQuery)
-
-    /** Between frames: the screen is checked every 25 ms while a motor is held; off -> STOP at once (spec 011). */
-    private val holdWatch = HoldWatch(
+    /** Fingers, presses and stops (core, so their ordering is tested). */
+    private val remote: BedRemote = BedRemote(
+        queue,
         scheduler,
-        holding = { controller.held.isNotEmpty() },
+        tx,
+        ready = { link.isReady },
         screenOn = ::screenOn,
-        onScreenOff = {
-            Log.i(UI_TAG, "cancel=${heldNames()} why=screen-off (screen off mid-hold: STOP)")
-            controller.cancel()
+        onMotorFrame = { if (Links.HOLD_QUERIES) holdQueries.onMotorFrame() },
+        onStopSent = { holdQueries.onStop() },
+        onEvent = ::onEvent,
+        massageOff = { PararPolicy.sendMassageOff(massage, shown.status, StatusDecoder.VERIFIED) },
+        onPressed = ::onPressed,
+        onAllOff = {
+            massage.onMassageOff()
+            shown.onAllOff()
+            poller.afterMassageCommand()
         },
+        log = { Log.i(UI_TAG, it) },
     )
 
-    /**
-     * The raw window touch stream, fed by [MainActivity] before Compose (spec 011 round 2, hub v0.1.59 c1b: a cut
-     * gesture left HEAD_UP running 58 s). A cancel, a new touch or the held finger's lift ends the hold at once.
-     */
-    val touchGuard = TouchGuard(::onTouchEnd)
-    private var rawAt = 0L // event time of the raw event being fed (UI thread), for the cancel log line
-    private var rawSeq = 0L // raw events fed so far (UI thread)
-    private var cancelSeq = -1L // the raw event whose cut already posted a cancel: two holds cut at once, one STOP
+    /** Positions keep updating during a hold: one query a second, between motor frames (spec 009). */
+    private val holdQueries = HoldQueries(scheduler, holding = { remote.held.isNotEmpty() }, sendQuery = ::sendQuery)
+
     private val keyAreas = KeyAreas() // UI thread: a second finger on a motor key keeps the first hold (AC-57)
 
     override fun onMotorKeyBounds(cmd: BedCommand, l: Float, t: Float, r: Float, b: Float) = keyAreas.set(cmd, l, t, r, b)
-
-    private fun heldNames() = controller.held.joinToString("+") { it.name }.ifEmpty { controller.active?.name ?: "null" }
 
     /** UI thread, every MotionEvent the window gets, before the views see it. */
     fun onRawTouch(ev: MotionEvent) {
@@ -168,46 +160,17 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
             else -> TouchAction.OTHER
         }
         val id = ev.getPointerId(ev.actionIndex)
-        rawAt = ev.eventTime
-        rawSeq++
         val (x, y) = ev.getX(ev.actionIndex) to ev.getY(ev.actionIndex)
         val onKey = action == TouchAction.POINTER_DOWN && keyAreas.at(x, y) != null
-        if (action != TouchAction.MOVE && touchGuard.bound) {
+        if (action != TouchAction.MOVE && remote.touchBound) {
             Log.i(UI_TAG, "touch=$action id=$id x=${x.toInt()} y=${y.toInt()} t=${ev.eventTime} key=$onKey")
         }
-        touchGuard.onTouch(action, id, onMotorKey = onKey)
+        remote.onTouch(action, id, onMotorKey = onKey, eventTime = ev.eventTime)
     }
 
-    /** UI thread, from [touchGuard]: the held finger lifted (release) or the gesture was cut (STOP first in the queue). */
-    private fun onTouchEnd(cmd: BedCommand, why: String) {
-        if (why == "up") {
-            Log.i(UI_TAG, "release=${cmd.name} src=window t=$rawAt")
-            postFirst { controller.release(cmd) }
-        } else {
-            Log.i(UI_TAG, "cancel=${cmd.name} why=$why t=$rawAt seen=${SystemClock.uptimeMillis()}")
-            if (cancelSeq == rawSeq) return // the other hold of the same cut: its STOP is already first in the queue
-            cancelSeq = rawSeq
-            postFirst { if (link.isReady) controller.cancel() else controller.linkLost() }
-        }
-    }
-
-    /** Before every motor frame: the screen is on and the finger that pressed is still down (AC-49 watchdog). */
-    private fun mayContinue(): Boolean {
-        val held = controller.held
-        if (!screenOn()) {
-            Log.i(UI_TAG, "cancel=${heldNames()} why=screen-off")
-            return false
-        }
-        // Every held key's own finger must still be down; one gone without its lift reaching us: stop all (AC-59).
-        if (held.isEmpty() || !held.all(touchGuard::stillHeld)) {
-            Log.i(UI_TAG, "cancel=${heldNames()} why=watchdog")
-            return false
-        }
-        return true
-    }
     private val massage = MassageModel()
     private var shown = newMassageState()
-    private val poller = StatusPoller(scheduler, busy = { controller.busy }, sendQuery = ::sendQuery)
+    private val poller = StatusPoller(scheduler, busy = { remote.busy }, sendQuery = ::sendQuery)
 
     private val btReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -227,15 +190,11 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
 
     private fun onEvent(e: ControllerEvent) {
         when (e) {
-            is ControllerEvent.Started -> _ui.update { it.copy(active = controller.active, held = controller.held, message = null) }
-            is ControllerEvent.Released -> _ui.update { it.copy(active = controller.active, held = controller.held) }
+            is ControllerEvent.Started -> _ui.update { it.copy(active = remote.active, held = remote.held, message = null) }
+            is ControllerEvent.Released -> _ui.update { it.copy(active = remote.active, held = remote.held) }
             ControllerEvent.Stopped -> _ui.update { it.copy(active = null, held = emptySet()) }
             is ControllerEvent.CapReached -> _ui.update { it.copy(active = null, held = emptySet(), message = R.string.msg_cap) }
             is ControllerEvent.SendFailed -> _ui.update { it.copy(active = null, held = emptySet(), message = R.string.msg_send_failed) }
-        }
-        when {
-            e is ControllerEvent.Released -> touchGuard.unbind(e.cmd)
-            e !is ControllerEvent.Started || e.cmd.kind != Kind.MOTOR -> touchGuard.unbind()
         }
     }
 
@@ -296,74 +255,31 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
         _ui.update { it.copy(massage = view) }
     }
 
-    override fun press(cmd: BedCommand) {
-        Log.i(UI_TAG, "tap=${cmd.name}") // UI thread, on touch down: start of the latency measurement
-        val finger = touchGuard.current() // the finger pressing now (UI thread, same event)
-        post {
-            if (!link.isReady) return@post
-            // A second motor key while the first one's finger is still down: hold both (spec 013, AC-54).
-            val alongside = cmd.kind == Kind.MOTOR && controller.held.isNotEmpty() && cmd !in controller.held &&
-                touchGuard.held().isNotEmpty()
-            if (cmd.kind == Kind.MOTOR && !touchGuard.bind(cmd, finger, alongside)) {
-                // That finger was already gone, or a third finger: no motor frame, everything stops (AC-58).
-                Log.i(UI_TAG, "cancel=${cmd.name} why=no-finger held=${heldNames()}")
-                controller.cancel()
-                return@post
-            }
-            if (alongside) Log.i(UI_TAG, "add=${cmd.name} held=${heldNames()}")
-            if (alongside) controller.add(cmd) else controller.press(cmd) // the frame goes out first; the screen follows
-            if (cmd.kind == Kind.MOTOR) holdWatch.onHoldStart()
-            if (cmd.name.startsWith("MASSAGE_")) {
-                massage.onSent(cmd)
-                shown.onKey(cmd)
-                poller.afterMassageCommand()
-            }
-        }
+    override fun press(cmd: BedCommand) = remote.press(cmd)
+
+    /** BLE thread: a key went out. */
+    private fun onPressed(cmd: BedCommand) {
+        if (!cmd.name.startsWith("MASSAGE_")) return
+        massage.onSent(cmd)
+        shown.onKey(cmd)
+        poller.afterMassageCommand()
     }
 
-    /**
-     * PARAR: STOP plus the absolute all-massage-off frame (see [PararPolicy]).
-     * Never the on/off toggle: from an unknown state it could turn massage ON.
-     */
-    override fun stopAll() {
-        Log.i(UI_TAG, "tap=STOP")
-        postFirst { stopAllNow() }
-    }
+    override fun stopAll() = remote.stopAll()
 
-    private fun stopAllNow() {
-        if (!link.isReady) {
-            controller.linkLost()
-            return
-        }
-        val massageOff = PararPolicy.sendMassageOff(massage, shown.status, StatusDecoder.VERIFIED)
-        controller.stopAll(massageOff)
-        if (massageOff) {
-            massage.onMassageOff()
-            shown.onAllOff()
-            poller.afterMassageCommand()
-        }
-    }
-
-    /** STOP goes out inside release(), at once (spec 011: <= 100 ms after the finger lifts). */
-    override fun release(cmd: BedCommand) {
-        Log.i(UI_TAG, "release=${cmd.name}")
-        post { controller.release(cmd) }
-    }
+    override fun release(cmd: BedCommand) = remote.release(cmd)
 
     /** Compose's own gesture end that is not a lift (slid off, key gone, coroutine cancelled). */
     override fun stop() = stop("gesture")
 
-    /** STOP now: [why] = gesture, pause, focus, screen-off. Logged as `cancel=<KEY>` when a key was held. */
-    fun stop(why: String) = postFirst {
-        controller.active?.let { Log.i(UI_TAG, "cancel=${heldNames()} why=$why") }
-        if (link.isReady) controller.cancel() else controller.linkLost()
-    }
+    /** STOP now: [why] = gesture, pause, focus, screen-off. */
+    fun stop(why: String) = remote.stop(why)
 
     fun onForeground() = post { link.setForeground(true) }
 
     fun onBackground() = post {
         poller.stop()
-        if (link.isReady) controller.cancel() else controller.linkLost()
+        remote.stopMotion()
         link.setForeground(false)
     }
 
@@ -372,17 +288,11 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
     override fun choose(bed: FoundBed) = post { link.choose(bed.address) }
 
     override fun changeBed() = post {
-        if (link.isReady) controller.cancel()
+        remote.stopMotion()
         link.forgetBed()
     }
 
     override fun dismissMessage() = _ui.update { it.copy(message = null) }
-
-    /**
-     * STOP and PARAR jump the queue: anything already waiting on the BLE thread (a key's frame, a status query)
-     * runs after them (spec 008).
-     */
-    private fun postFirst(block: () -> Unit) { handler.postAtFrontOfQueue(block) }
 
     private fun post(block: () -> Unit) { handler.post(block) }
 
@@ -390,7 +300,7 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
         runCatching { getApplication<Application>().unregisterReceiver(btReceiver) }
         handler.post {
             poller.stop()
-            if (link.isReady) runCatching { controller.cancel() }
+            if (link.isReady) runCatching { remote.stopMotion() }
             link.shutdown()
             thread.quitSafely()
         }
