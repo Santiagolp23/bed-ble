@@ -186,13 +186,15 @@ class MassageLiveUiTest {
     }
 
     @Test
-    fun `AC-36 head and foot positions are shown as numbers, a dash when unknown`() {
+    // Spec 013 AC-52: the labels show percent of the measured range (raw head 1974 = 50 %, raw foot 1104 = 50 %, spec 015).
+    fun `AC-36 AC-52 head and foot positions are shown as percent, a dash when unknown`() {
         show(fromBed(bedOff()))
         assertEquals(ctx.getString(R.string.pos_head_unknown), text("pos_head"))
-        ui = ui.copy(positions = bed.core.BedPositions(119, 118))
+        assertEquals(ctx.getString(R.string.pos_foot_unknown), text("pos_foot"))
+        ui = ui.copy(positions = bed.core.BedPositions(1974, 1104)) // half-way: head 3948/2, foot 12 + 2183/2 (spec 015 AC-65)
         rule.waitForIdle()
-        assertEquals(ctx.getString(R.string.pos_head, 119), text("pos_head"))
-        assertEquals(ctx.getString(R.string.pos_foot, 118), text("pos_foot"))
+        assertEquals(ctx.getString(R.string.pos_head, 50), text("pos_head"))
+        assertEquals(ctx.getString(R.string.pos_foot, 50), text("pos_foot"))
     }
 
     @Test

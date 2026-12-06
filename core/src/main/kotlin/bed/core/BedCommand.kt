@@ -34,7 +34,18 @@ enum class BedCommand(val codeName: String, val hex: String, val kind: Kind) {
     MASSAGE_MODE_PREV("MASSAGE mode prev", "05020400000000", Kind.ONESHOT),
     ;
 
+    /** Moves the bed: a motor key or a preset. */
+    val moves: Boolean get() = kind == Kind.MOTOR || this in PRESETS
+
     /** The 7 bytes to write. A fresh copy each time, so callers can't corrupt the table. */
     val frame: ByteArray
         get() = ByteArray(hex.length / 2) { i -> hex.substring(2 * i, 2 * i + 2).toInt(16).toByte() }
+
+    companion object {
+        private val PRESETS = setOf(FLAT, ZERO_G, LOUNGE, TV_PC, ANTI_SNORE, MEMORY)
+
+        /** True if [frame] moves the bed: any motor bit, or a preset. */
+        fun moves(frame: ByteArray): Boolean =
+            (MotorBits.bits(frame) ?: 0) != 0 || PRESETS.any { it.frame.contentEquals(frame) }
+    }
 }

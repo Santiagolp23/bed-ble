@@ -53,6 +53,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+    // Test helpers used by both the Robolectric tests and the on-phone suite (spec 011: one "cut label" check).
+    sourceSets {
+        getByName("test").java.srcDir("src/sharedTest/java")
+        getByName("androidTestSim").java.srcDir("src/sharedTest/java")
+    }
     testOptions { unitTests.isIncludeAndroidResources = true } // Robolectric UI tests need resources
     lint {
         abortOnError = true
@@ -60,6 +65,11 @@ android {
         checkReleaseBuilds = false
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
     }
+}
+
+// The phone-suite APK gets the app's versionName too (src/androidTestSim/AndroidManifest.xml): checks/publish compares it.
+androidComponents {
+    onVariants { it.androidTest?.manifestPlaceholders?.put("bedVersion", "0.1.$commitCount") }
 }
 
 kotlin {

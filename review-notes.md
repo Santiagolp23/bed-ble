@@ -73,3 +73,39 @@
 ## 2026-12-01 iter/009-positions-cap60 round 2
 - Links.HOLD_QUERIES only gates onMotorFrame; this works because HoldQueries schedules only from that callback. If it ever schedules from somewhere else, the flag would stop working.
 - A-25 is still unverified on the real bed. The real flavor ships with HOLD_QUERIES = true.
+
+## 2026-12-02 iter/011-stop-100ms round 1
+- MainActivity's ACTION_SCREEN_OFF receiver calls vm.stop() every time the screen goes off, even when idle, so an extra STOP is sent each time the screen turns off. This is harmless (cancel() already STOPs when idle), but it adds a STOP frame and a status query each time.
+- HoldWatch.onHoldStart() runs even when press() failed to send. It is harmless because holding() is false on the first check, so the watch stops right away.
+- In HoldTest, the end of a capped hold is measured from the first frame the simulated bed received (start + 60 000), not from the controller's own press time. The difference of a few ms counts against the 100 ms limit, which makes the check slightly stricter, not looser.
+- Slide-off and Home are measured once per run (n=1) and logged with Proof.note, not Proof.measure. Their limit check is a separate assertTrue, so a 'MEASURE ... frames_after' line is missing for them in summary.txt. AC-44 only requires the release and power counts.
+
+## 2026-12-02 iter/011-stop-100ms round 2
+- There were no blockers from round 1, so nothing carries over. I found no new blocker in the fix diff (c620a7d..HEAD).
+- BedViewModel.press: a motor key started by anything other than a touch on the window (accessibility actions, or Compose test injection that bypasses Activity.dispatchTouchEvent) has no finger to bind. It logs why=no-finger and stops at once. That fails safe, but it means those paths can never move the bed.
+- BedViewModel.press: a very quick tap on a motor key (lifted before the BLE thread runs bind) now sends only a STOP and no motor frame. That is safe, but it changes behaviour without an AC for it.
+- TouchGuard: ending the hold when a second finger goes down anywhere rests on ✏️ A-31, which the owner has not confirmed yet.
+- BedViewModel.onEvent: the unbind on every event except a motor Started relies on BedController's pre-emption STOP not firing Stopped. If that changes, a new hold would be unbound right after bind and the watchdog would stop it within 300 ms. That fails safe.
+
+## 2026-12-06 iter/015-foot-max-focus-guard round 1
+- FocusGuard.ensure() and focus_guard wait up to another 2 s for focus after each BACK, on top of the 700 ms pause. AC-67 says to read again after 700 ms, so a stuck window costs about 3×2 s more before the abort. The outcome is the same.
+- The diff range starts at 4b61b90, which also takes in specs 011–014. For those I only checked the code that touches spec 015 (PositionPercent, FakeBed range, FocusGuard, focus-guard.sh, a06-sim-test.sh, fake-adb-sim, sim-smoke.sh).
+- guardFocus() kills the test process with killProcess. Any test that is running when that happens shows as a crash in instrument-raw.txt, and the summary's test counts above the RESULT: ABORTADA line come from that partial output. That matches AC-68, but whoever reads the summary should know where those counts come from.
+
+## 2026-12-06 iter/016-close round 1
+- device/a06-sim-test.sh:114,132: after the suite, an empty or unreadable crash-log.txt counts as 'no crash', so a FOCUS-ABORT run could end as exit 3 without that check. The guard itself treats an unreadable log as a doubt. This needs the log read to fail right after FOCUS-ABORT was read successfully, so it is unlikely.
+- device/a06-sim-test.sh:132-134: a sim-app crash or ANR found in crash-log.txt without a FOCUS-ABORT is only printed. An ANR the app recovers from can still end in RESULT: PASS. AC-73 only covers the abort case.
+- device/a06-sim-test.sh:146: the ABORTADA summary line mentions only the dumpsys in focus-guard/, but the on-phone guard now saves screenshots there too.
+- BedViewModel.kt:280: the comment says the maxima are n=1, but since spec 015 they are the lower of two readings.
+
+## 2026-12-06 iter/016-close, extra read-only pass over specs 013-015 (30df8c8..fe5110b): 0 blocking
+- BedViewModel.press() is queued with post, PARAR/stop jump the queue: a motor key and PARAR touched almost together while the BLE thread is blocked (send retries) could start the key's motor after the PARAR, until that finger lifts. Same ordering since spec 008. Not fixed here (fixed in spec 017).
+- Two races can stop both motors when only one of two fingers lifts (fails safe).
+- A-33 (the box stops a motor as soon as its bit leaves the frame) is only modelled in the simulator.
+
+## 2026-12-06 iter/017-parar-wins round 1
+- core BedRemote.pressNow: if finger A's press (HEAD_UP) is queued or held and finger B taps FOOT_UP and lifts before the BLE thread runs B's press, bind() fails and controller.cancel() stops A as well. A's press does go out first, and the AC-77 test only requires that one frame. This fails safe and was already logged in the 016 pass.
+- app BedViewModel/HoldKey: after PARAR, an old spent finger that slides off its key still triggers vm.stop("gesture"), which also stops a fresh hold by another finger. The spec lists 'slid off' as a stop, so it is consistent, but the owner may notice it.
+- core TouchGuard.tapping(): a preset press with no raw event in progress counts as fresh (TalkBack rule). Safety for real touches therefore relies on Compose calling onClick synchronously inside dispatchTouchEvent, so a Compose upgrade that defers clicks would reopen AC-75 for presets.
+- core WriteRetry: a stop landing between the mayMove check and the write cannot be caught. That frame goes out and the STOP follows right after.
+- The diff range starts at 4b61b90 and includes specs 011-016. Those were read mainly where they touch the stop and press path.

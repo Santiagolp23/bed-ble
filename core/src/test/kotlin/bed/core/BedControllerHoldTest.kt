@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** AC-2, AC-3, AC-5 and A-1: hold-to-move timing. */
+/** AC-2, AC-41 (supersedes AC-3's 200 ms, spec 011), AC-5 and A-1: hold-to-move timing. */
 class BedControllerHoldTest {
     private lateinit var rig: Rig
 
@@ -37,25 +37,42 @@ class BedControllerHoldTest {
     }
 
     @Test
-    fun `AC-3 release sends STOP 200 ms later`() {
+    fun `AC-41 release sends STOP inside the call, not 200 ms later`() {
         rig.ctl.press(HEAD_UP)
         rig.sched.advanceTo(1000)
         rig.ctl.release(HEAD_UP)
-        rig.sched.advanceTo(5000)
-        val expected = repeated(HEAD_UP, 0L..900L step 300) + frames(1200L to STOP)
-        assertEquals(expected, rig.sink.sent())
+        val expected = repeated(HEAD_UP, 0L..900L step 300) + frames(1000L to STOP)
+        assertEquals(expected, rig.sink.sent(), "STOP must go out at the release time, before the clock moves")
         assertNull(rig.ctl.active)
+        rig.sched.advanceTo(5000)
+        assertEquals(expected, rig.sink.sent())
     }
 
     @Test
-    fun `AC-3 no motor frame after release and exactly one STOP`() {
+    fun `AC-41 no motor frame after release and exactly one STOP`() {
         rig.ctl.press(HEAD_UP)
         rig.sched.advanceTo(1000)
+        val before = rig.sink.sent().size
         rig.ctl.release(HEAD_UP)
-        rig.sched.advanceTo(1199)
-        assertEquals(emptyList(), rig.sink.sentAfter(1000), "nothing between release and the STOP")
         rig.sched.advanceTo(60_000)
-        assertEquals(frames(1200L to STOP), rig.sink.sentAfter(1000))
+        assertEquals(frames(1000L to STOP), rig.sink.sent().drop(before))
+        assertTrue(!rig.ctl.busy, "nothing owed after the release STOP")
+    }
+
+    @Test
+    fun `AC-41 release at any phase of the 300 ms tick sends STOP at once, for every motor`() {
+        for (cmd in MOTORS) {
+            for (phase in listOf(1L, 150L, 299L, 300L, 301L, 599L)) {
+                val r = Rig(Timing())
+                r.ctl.press(cmd)
+                r.sched.advanceTo(phase)
+                val before = r.sink.sent().size
+                r.ctl.release(cmd)
+                assertEquals(frames(phase to STOP), r.sink.sent().drop(before), "${cmd.name} released at $phase")
+                r.sched.advanceTo(phase + 70_000)
+                assertEquals(frames(phase to STOP), r.sink.sent().drop(before), "${cmd.name} released at $phase: later frames")
+            }
+        }
     }
 
     @Test
@@ -87,14 +104,15 @@ class BedControllerHoldTest {
     }
 
     @Test
-    fun `A-1 default timing is 300 200 105 ms and a 60 s cap (owner, spec 009)`() {
-        assertEquals(Timing(300, 200, 105, 60_000), Timing())
+    // Owner decision 2026-12-02 (spec 011, AC-41): the 200 ms release delay copied from the OKIN app is gone.
+    fun `A-1 AC-41 default timing is 300 ms repeat, 105 ms one-shot STOP, 60 s cap and STOP at release`() {
+        assertEquals(Timing(300, 105, 60_000), Timing())
         val r = Rig(timing = null) // BedController's own default timing
         r.ctl.press(HEAD_UP)
         r.sched.advanceTo(600)
         r.ctl.release(HEAD_UP)
         r.sched.advanceTo(2000)
-        assertEquals(repeated(HEAD_UP, 0L..600L step 300) + frames(800L to STOP), r.sink.sent())
+        assertEquals(repeated(HEAD_UP, 0L..600L step 300) + frames(600L to STOP), r.sink.sent())
         r.ctl.press(BedCommand.FLAT)
         r.sched.advanceTo(3000)
         assertEquals(frames(2000L to BedCommand.FLAT, 2105L to STOP), r.sink.sentAfter(1999))

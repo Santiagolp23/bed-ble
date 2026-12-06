@@ -1,0 +1,19 @@
+# Test-only path prefixes (kit ADR 0030, profiles/device-mobile.md). Read by checks/lib/full-suite-needed.sh.
+# A change only under these lines can skip the full on-device suite; "!" lines are shared test code that still forces it.
+# Not test-only: src/main, any flavor dir (app/src/sim ships the FakeBed), core/, build.gradle*, gradle/, manifests,
+# device/ scripts, checks/ (they build the APKs).
+app/src/test/
+app/src/androidTestSim/
+# The decision script and this list: they decide which suite runs, they ship nothing.
+checks/lib/full-suite-needed.sh
+proof/test-only-paths
+# Shared bases, rules and runner pieces used by every on-device test.
+!app/src/androidTestSim/java/dev/santi/bed/sim/SimTestSupport.kt
+!app/src/androidTestSim/java/dev/santi/bed/sim/SystemTouch.kt
+!app/src/androidTestSim/java/dev/santi/bed/sim/Proof.kt
+!app/src/androidTestSim/java/dev/santi/bed/sim/PauseWatch.kt
+!app/src/androidTestSim/java/dev/santi/bed/sim/FontScaleRule.kt
+!app/src/androidTestSim/java/dev/santi/bed/sim/InjectGuard.kt
+!app/src/sharedTest/
+!app/src/test/kotlin/dev/santi/bed/ui/UiTestSupport.kt
+!app/src/test/kotlin/dev/santi/bed/ui/RemoteTestSupport.kt

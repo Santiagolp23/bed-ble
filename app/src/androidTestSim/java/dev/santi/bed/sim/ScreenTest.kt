@@ -1,15 +1,16 @@
 package dev.santi.bed.sim
 
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.text.TextLayoutResult
 import bed.core.BedCommand
 import bed.core.Kind
 import dev.santi.bed.MainActivity
+import dev.santi.bed.testkit.cutTexts
+import dev.santi.bed.testkit.splitWords
+import dev.santi.bed.testkit.wrappedTexts
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -36,7 +37,11 @@ class ScreenTest(private val scale: String) {
     fun setUp() {
         rule.connected()
         rule.resetBed()
-        rule.startMassage() // longest texts on screen ("quedan 10 min", levels)
+        rule.startMassage()
+        // AC-51: timer 10 -> 20 -> 30, so Temporizador shows its longest text ("quedan 30 min" + "otro toque: apagar").
+        // Hub v0.1.59: with the 10 min timer this test never had that third line on screen and missed its cut at 0.9.
+        repeat(2) { rule.tap(BedCommand.MASSAGE_TIMER); Thread.sleep(400) }
+        waitFor("timer at 30 min on screen", 4_000) { "30" in rule.tagText("massage_timer_left") }
         Thread.sleep(600)
     }
 
@@ -62,23 +67,17 @@ class ScreenTest(private val scale: String) {
         assertTrue(scrolls.isEmpty(), "something scrolls")
     }
 
+    /** Same checks as the Robolectric TextFitTest; TextFitSelfTest proves on this phone that a cut label is caught. */
     @Test
-    fun `AC-35 no word is split across lines on the phone`() {
-        val broken = mutableListOf<String>()
-        for (node in rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()) {
-            val layouts = mutableListOf<TextLayoutResult>()
-            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-            val layout = layouts.firstOrNull() ?: continue
-            val text = layout.layoutInput.text.text
-            for (line in 0 until layout.lineCount - 1) {
-                val end = layout.getLineEnd(line)
-                if (end in 1 until text.length && text[end - 1].isLetter() && text[end].isLetter()) {
-                    broken += "${text.substring(0, end)}|${text.substring(end)}"
-                }
-            }
-            // On the phone text widths are exact: a label wider or taller than its box is cut (hub v0.1.52: "Cabez").
-            if (layout.hasVisualOverflow) broken += "cut '$text'"
-        }
+    fun `AC-35 AC-45 AC-51 no word is split or cut on the phone with the timer at 30 min`() {
+        val broken = splitWords(rule).map { "split $it" } + cutTexts(rule).map { "cut $it" }
         assertTrue(broken.isEmpty(), "font $scale: words split or cut: $broken")
+    }
+
+    /** Spec 014: "Gravedad cero" wrapped at font 1.3 on the A06 (hub 0.1.68); a label that does not fit shrinks instead. */
+    @Test
+    fun `AC-64 every label is on one line on the phone`() {
+        val wrapped = wrappedTexts(rule)
+        assertTrue(wrapped.isEmpty(), "font $scale: labels on more than one line: $wrapped")
     }
 }

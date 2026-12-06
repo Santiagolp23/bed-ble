@@ -123,18 +123,14 @@ class StatusPollerTest {
     }
 
     @Test
-    fun `AC-12 controller busy while a motor is held or its release STOP is pending`() {
+    fun `AC-12 AC-41 controller busy while a motor is held, idle at once after release`() {
         val rig = Rig(Timing())
         assertFalse(rig.ctl.busy)
         rig.ctl.press(HEAD_UP)
         assertTrue(rig.ctl.busy)
         rig.sched.advanceTo(400)
         rig.ctl.release(HEAD_UP)
-        assertTrue(rig.ctl.busy, "release STOP pending")
-        rig.sched.advanceTo(599)
-        assertTrue(rig.ctl.busy)
-        rig.sched.advanceTo(600)
-        assertFalse(rig.ctl.busy)
+        assertFalse(rig.ctl.busy, "the release STOP went out inside the call; nothing is owed")
     }
 
     @Test

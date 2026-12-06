@@ -1,16 +1,20 @@
 # bed
 
 Android app (Kotlin + Compose) that drives the owner's Okin CB2442 bed over BLE, replacing the OKIN app.
-No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background: `docs/DESIGN.md`.
+No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). See `docs/DESIGN.md`.
 
 ## Where things are
 - `core/` pure Kotlin/JVM, no Android: `BedCommand` (the one command table), `BedController` (hold/one-shot
-  timing, STOP rules, pre-emption, 60 s cap), `ScanPacer` (scan spacing). All safety logic lives here, tested
-  with a fake clock in `core/src/test`.
+  timing, STOP rules, pre-emption, 60 s cap; STOP at once on release), `HoldWatch` (screen off mid-hold → STOP),
+  `TouchGuard` (raw touches: CANCEL / new DOWN / lift end a hold; 300 ms finger-down watchdog),
+  `BedRemote` (press/stop order; after a stop only a fresh press moves: spec 017),
+  `WriteRetry`, `ScanPacer` (scan spacing). All safety logic, tested with a fake clock in
+  `core/src/test`.
 - `app/` Android: `ble/BleLink.kt` (scan, GATT, write-without-response; one thread), `BedViewModel.kt`
-  (posts every call to that thread), `MainActivity.kt` (STOP on pause/focus loss, release link on stop),
+  , `MainActivity.kt` (every touch to `TouchGuard` before Compose; STOP on
+  pause/focus/screen off, release link on stop),
   `ui/` (Compose; `HoldButton` sends STOP on lift or any cancel).
-- UI text: only `app/src/main/res/values/strings.xml`, mirrored in `COPY.md` (owner owns it); `checks/copy-gen`
+- UI text: only `app/src/main/res/values/strings.xml`, mirrored in `COPY.md`; `checks/copy-gen`
   rewrites COPY.md's table after a strings change.
 - Massage: `StatusDecoder` (17-byte reply, `docs/captures/status-format.md`), `MassageState` (shown state: on/off and
   timer predicted, mode/levels pending "…" until the bed answers; STALE after 5 s), `StatusPoller` (`00b0` every 2 s,
@@ -18,35 +22,36 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
 - Flavors: `real` (BleLink) / `sim` (`app/src/sim`: SimLink + core `FakeBed`), chosen by `Links` per flavor.
 - `site/` download page; `checks/publish` copies the APK there and to `/mnt/shared/bed/` and (re)starts
   `preview-bed` on port 8740 → `http://pc:8740/`.
-- Signing: `keystore/debug.keystore` (public debug key, password `android`), committed on purpose so updates
-  install over old versions. versionCode = git commit count.
+- Signing: `keystore/debug.keystore` (public debug key, password `android`), committed so updates install over
+  old ones. versionCode = git commit count.
 
 ## Run / check (tiers)
 - **fast** `checks/fast` (<20 s, offline): spec coverage, file length, core tests (kotlinc + JUnitLite), copy sync.
-- **standard** `checks/standard` (~2 min, JVM): fast + real & sim APKs, the sim on-device suite (built, not run),
-  lint, Robolectric UI tests for both flavors, permission allowlist, device scripts vs fake adbs.
-- **device-sim** (hub, A06, REQUIRED before any owner hand-off): `device/a06-sim-test.sh` installs `bed-sim.apk`
+- **standard** `checks/standard` (~4.5 min): fast + real & sim APKs, the sim on-device suite (built, not run),
+  lint, Robolectric UI tests, permission allowlist, device scripts vs fake adbs.
+- **device-sim** (hub, A06, REQUIRED before owner hand-off): `device/a06-sim-test.sh` installs `bed-sim.apk`
   ("Cama SIMULADO", `dev.santi.bed.sim`, a `FakeBed` inside, never the real bed) + `bed-sim-test.apk` and runs
-  `app/src/androidTestSim` on the phone (~8 min; `--class` for pieces), with video and a per-hold evidence table.
-  Tests touch like a finger (`SystemTouch`, UiAutomation); Compose test injection misfired on the A06 (spec 007).
-  Explore: `device/a06-hold.sh HEAD_UP 15` prints the frame timeline the simulated bed received.
-- **real-bed smoke** (optional, owner-approved): `device/a06-test.sh`, massage keys + light only, short.
-- `checks/publish` copies `bed-debug.apk`, `bed-sim.apk`, `bed-sim-test.apk` and the scripts to `/mnt/shared/bed/`.
-- Device fixtures must be REAL captures (`device/test/fixtures/`); hand-written formats hid a bug (spec 005).
+  `app/src/androidTestSim` on the phone (~12 min; `--class` for pieces), with video, a per-hold evidence table and
+  `BedProof` MEASURE lines (worst end → STOP; limit 100 ms, spec 011; [assumption] limits only WARN).
+  Touches: `SystemTouch`.
+  Exit 3 = ABORTADA (known pop-up kept focus after BACK x3); any doubt is FAIL (spec 016).
+  Explore: `device/a06-hold.sh HEAD_UP 15` prints the simulated bed's frame timeline.
+- **real-bed smoke** (owner-approved): `device/a06-test.sh`, massage keys + light only, short.
+- `checks/publish` also copies `bed-sim.apk`, `bed-sim-test.apk` and the scripts there; refuses unless page = APK version
+  (versionName = commit count at build: commit, build, publish).
+- Device fixtures (`device/test/fixtures/`): REAL captures only (spec 005).
 - Toolchain in `~/.local/opt` (`checks/lib/ensure-*.sh`); JVM tools need the proxy as flags (`checks/lib/gradle.sh`).
 
 ## Gotchas
-- Egress (`/etc/egress/allow.txt`) must allow Google Maven, Maven Central and the Gradle portal; GitHub hosts tools.
+- Egress (`/etc/egress/allow.txt`) must allow Google Maven, Maven Central, the Gradle portal and GitHub.
 - The box takes ONE BLE connection; we drop it in `onStop` so the OKIN app can connect.
 - Android drops scans after 5 starts in 30 s: always go through `ScanPacer`.
 - CI workflow is parked at `ci/github-ci.yml`: deploy keys cannot push `.github/workflows` (ADR 0010).
-- UI tests: Robolectric (`app/src/test`), write `proof/screenshots/*.png`; no emulator (no KVM).
+- UI tests: Robolectric (`app/src/test`) → `proof/screenshots/*.png`; no emulator.
 
 ## Verification (read VERIFY.md)
-- One iteration = one spec `specs/NNN-slug.md` (lane spike | fast | formal) on branch `iter/NNN-slug`.
+- One spec `specs/NNN-slug.md` (lane spike | fast | formal) on branch `iter/NNN-slug`.
 - Order: spec + assumptions approved → `test-writer` agent (not for spikes) → implement until `checks/fast`
   is green → `checks/standard` → `verify-app` agent → owner test → adjustments → `checks/review` → `checks/merge`.
-- After every change: `checks/fast` (<30s). The Stop hook blocks finishing while it is red.
-- The owner doesn't review code; a bounded automatic reviewer does. Merge only with checks green and review clean.
+- After every change: `checks/fast`. The Stop hook blocks while it is red.
 - Never edit `docs/RULES.md` or a ✏️ assumption without asking (NEEDS).
-- All user-facing text lives in the copy file (`src/copy.*`) so the owner can approve it.

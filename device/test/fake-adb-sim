@@ -3,7 +3,30 @@
 Log lines use the exact layout of the REAL A06 capture (fixtures/a06-v0.1.29-logcat.txt): padded tags, CR line
 ends; `logline()` is checked against that file below. The uiautomator dump is the real A06 dump plus the SIMULADO
 label. `am instrument` prints fixtures/instrument-$FAKE_INSTRUMENT.txt (pass|fail).
-FAKE_LOCKED=1: locked phone. FAKE_HOLD_BREAK_MS=n: the simulated app sends STOP n ms into a hold (B1)."""
+FAKE_LOCKED=1: locked phone. FAKE_HOLD_BREAK_MS=n: the simulated app sends STOP n ms into a hold (B1).
+Spec 015 (AC-68), the focus guard's contract:
+  FAKE_FOCUS=a,b,c (app|launcher|searcle|circle|null, default app): the focus of display 0 before the first BACK,
+    after one BACK, ...; the last value sticks. `dumpsys window` is the REAL A06 dump with the scrcpy mirror open
+    (fixtures/a06-v0.1.77-dumpsys-window-app.txt: display 11 first with focus null, then display 0), with display
+    0's mCurrentFocus set to the token; `circle` is the real Circle to Search dump (…-circle.txt) verbatim.
+    Tokens: app/launcher from fixtures/a06-v0.1.73-focus-logcat.txt; SearcleTip uses the same layout with the name
+    the hub recorded (A-40). FAKE_DISPLAYS=single: the old one-display reply (`  mCurrentFocus=<token>` only).
+  `shell input keyevent K` appends K to $FAKE_DIR/keys.log (KEYCODE_BACK lines advance FAKE_FOCUS).
+  `shell am start ...` succeeds and is appended to $FAKE_DIR/am.log; every `am instrument` too (instrument.log).
+  FAKE_ABORT=1: `am instrument` logs `BedProof FOCUS-ABORT foco robado por SearcleTip` and its output ends like a
+    crashed instrumentation (one passed test, then the runner's crash tail).
+Spec 016 (AC-71..73):
+  FAKE_FOCUS also takes error, anr (the crash / not-responding dialogs of the sim app), real (the real app), unknown.
+  FAKE_DEAD=1: `pidof` finds nothing.
+  FAKE_CRASH=a,b,c (none|fatal|anr|native|other|empty, default none): the crash/system/events log before the first
+    BACK, after one BACK, ...; the last sticks. `other` = crashes of other packages, `empty` = logcat prints nothing.
+    The crash lines and the dialog titles are the standard Android layout, NOT captures (A-42): no crash of this app
+    was ever captured.
+  $FAKE_DIR/old-crash: log lines from before the run, shown in that log until the events buffer is cleared (a plain
+    `logcat -c` does not clear events, like on Android). Clears go to $FAKE_DIR/clears.log.
+  FAKE_CUT=1: `am instrument` output stops after the first passed test, with no INSTRUMENTATION_CODE (cable pulled).
+  FAKE_ABORT=1 with FAKE_INSTRUMENT=fail: the tests that failed in fixtures/instrument-fail.txt, then the abort.
+  $FAKE_DIR/order.log: dumpsys, pidof, crashlog, screencap, KEYCODE_* and instrument, in the order they were asked."""
 import os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -22,6 +45,74 @@ m = re.match(r"^\s*(\d+\.\d{3}) (\d+) (\d+) I BedUi   : (.*)\r\n$", real)
 assert m and logline(float(m.group(1)), "BedUi", m.group(4), int(m.group(2)), int(m.group(3))) == real, "log layout drifted from the real capture"
 
 
+FOCUS_LINES = open(os.path.join(FX, "a06-v0.1.73-focus-logcat.txt"), encoding="utf-8").read()
+TOKENS = sorted(set(re.findall(r"Window\{[0-9a-f]+ u0 [^}]+\}", FOCUS_LINES)))
+FOCUS = {
+    "app": next(t for t in TOKENS if " u0 dev.santi.bed.sim/" in t),
+    "launcher": next(t for t in TOKENS if " u0 com.sec.android.app.launcher/" in t),
+    "searcle": "Window{5d3a9c1 u0 SearcleTip}",
+    "null": "null",
+    "error": "Window{6e4b0d2 u0 Application Error: dev.santi.bed.sim}",
+    "anr": "Window{7f5c1e3 u0 Application Not Responding: dev.santi.bed.sim}",
+    "unknown": "Window{8a6d2f4 u0 com.example.popup/com.example.popup.TipActivity}",
+}
+FOCUS["real"] = FOCUS["app"].replace(" u0 dev.santi.bed.sim/", " u0 dev.santi.bed/")
+DUMP_APP = open(os.path.join(FX, "a06-v0.1.77-dumpsys-window-app.txt"), encoding="utf-8").read()
+DUMP_CIRCLE = open(os.path.join(FX, "a06-v0.1.77-dumpsys-window-circle.txt"), encoding="utf-8").read()
+FOCUS["circle"] = re.search(r"^  mCurrentFocus=(Window\{[^}]+\})$", DUMP_CIRCLE.split("Display: mDisplayId=0")[1], re.M).group(1)
+KEYS = os.path.join(D, "keys.log")
+
+
+def by_backs(var, default):
+    """The word of a comma list for the number of BACKs sent so far; the last one sticks."""
+    seq = os.environ.get(var, default).split(",")
+    backs = sum(1 for l in open(KEYS) if l.strip() == "KEYCODE_BACK") if os.path.exists(KEYS) else 0
+    return seq[min(backs, len(seq) - 1)]
+
+
+def focus_key():
+    return by_backs("FAKE_FOCUS", "app")
+
+
+def focus():
+    return FOCUS[focus_key()]
+
+
+def dumpsys_window():
+    """The real two-display dump (scrcpy display 11 first, focus null) with display 0's focus set; CR line ends."""
+    locked = "true" if os.environ.get("FAKE_LOCKED") else "false"
+    if os.environ.get("FAKE_DISPLAYS") == "single":
+        return f"  mCurrentFocus={focus()}\r\n    isKeyguardShowing={locked}\r\n"
+    if focus_key() == "circle":
+        text = DUMP_CIRCLE
+    else:
+        head, tail = DUMP_APP.split("Display: mDisplayId=0", 1)
+        tail = re.sub(r"^  mCurrentFocus=.*$", lambda _: f"  mCurrentFocus={focus()}", tail, count=1, flags=re.M)
+        text = head + "Display: mDisplayId=0" + tail
+    text = text.replace("isKeyguardShowing=false", f"isKeyguardShowing={locked}")
+    return text.replace("\n", "\r\n")
+
+
+def note(name, line):
+    with open(os.path.join(D, name), "a") as f:
+        f.write(line + "\n")
+
+
+def first_passed():
+    """The real passing output up to the end of its first test."""
+    raw = open(os.path.join(FX, "instrument-pass.txt")).read()
+    return raw[:raw.index("INSTRUMENTATION_STATUS_CODE: 0\n") + len("INSTRUMENTATION_STATUS_CODE: 0\n")]
+
+
+def crashed_instrument():
+    """The tests that ran (one passed, or the real failing run's), then the runner's crash tail (not a real capture)."""
+    ran = first_passed()
+    if os.environ.get("FAKE_INSTRUMENT") == "fail":
+        raw = open(os.path.join(FX, "instrument-fail.txt")).read()
+        ran = raw[:raw.index("\n", raw.rindex("INSTRUMENTATION_STATUS_CODE:")) + 1]
+    return ran + "INSTRUMENTATION_RESULT: shortMsg=Process crashed.\nINSTRUMENTATION_CODE: 0\n"
+
+
 def append(lines):
     with open(LOG, "a", newline="") as f:
         f.writelines(lines)
@@ -34,29 +125,87 @@ def dump():
     open(os.path.join(D, "ui.xml"), "w", encoding="utf-8").write(xml.replace("</hierarchy>", node + "</hierarchy>"))
 
 
+def sysline(pid, level, tag, msg):
+    return f"12-06 10:00:00.123 {pid:5d} {pid:5d} {level} {tag:<8}: {msg}\r\n"
+
+
+def fatal(pkg):
+    return (sysline(19970, "E", "AndroidRuntime", "FATAL EXCEPTION: main")
+            + sysline(19970, "E", "AndroidRuntime", f"Process: {pkg}, PID: 19970")
+            + sysline(19970, "E", "AndroidRuntime", "java.lang.IllegalStateException: boom")
+            + sysline(1446, "I", "am_crash", f"[19970,0,{pkg},545832518,java.lang.IllegalStateException,boom,X.kt,1,0]"))
+
+
+def anr(pkg):
+    return (sysline(1446, "I", "am_anr", f"[0,19970,{pkg},545832518,Input dispatching timed out]")
+            + sysline(1446, "E", "ActivityManager", f"ANR in {pkg} ({pkg}/dev.santi.bed.MainActivity)"))
+
+
+def native(pkg):
+    return sysline(20100, "F", "DEBUG", f"pid: 19970, tid: 19970, name: main  >>> {pkg} <<<")
+
+
+OLD = os.path.join(D, "old-crash")
+
+
+def crash_log():
+    """`logcat -d -b crash,system,events`. Standard Android layout, not captures (A-42)."""
+    kind, sim = by_backs("FAKE_CRASH", "none"), "dev.santi.bed.sim"
+    if kind == "empty":
+        return ""
+    text = sysline(1446, "I", "am_proc_start", f"[0,19970,10456,{sim},next-top-activity,{{{sim}/dev.santi.bed.MainActivity}}]")
+    if os.path.exists(OLD):
+        text += open(OLD, newline="").read()
+    others = ("dev.santi.bed", "dev.santi.bed.sim2", "com.other")
+    return text + {"none": "", "fatal": fatal(sim), "anr": anr(sim), "native": native(sim),
+                   "other": "".join(fatal(p) + anr(p) + native(p) for p in others)}[kind]
+
+
+def logcat(args):
+    buffers = {b for flag, v in zip(args, args[1:]) if flag == "-b" for b in v.split(",")}
+    if "-G" in args:
+        return
+    if "-c" in args:
+        note("clears.log", " ".join(args))
+        if not buffers or buffers & {"main", "all"}:
+            open(LOG, "w").close()
+        if buffers & {"events", "all"} and os.path.exists(OLD):
+            os.remove(OLD)
+    elif "-d" in args and "crash" in buffers:
+        note("order.log", "crashlog")
+        sys.stdout.write(crash_log())
+    elif "-d" in args:
+        open(LOG, "a").close()
+        sys.stdout.write(open(LOG, newline="").read())
+    else:
+        open(os.path.join(D, "FOLLOWED_LOGCAT"), "w").write("a follow-mode logcat was started\n")  # must not happen in a06-sim-test
+        open(LOG, "a").close()
+        os.execvp("tail", ["tail", "-f", "-n", "+1", LOG])
+
+
 a = sys.argv[1:]
 cmd = " ".join(a[1:]) if a[:1] == ["shell"] else ""
 if a[:1] == ["get-state"]:
     print("device")
 elif a[:1] == ["install"]:
     print("Success\r")
-elif a[:2] == ["logcat", "-c"]:
-    open(LOG, "w").close()
-elif a[:2] == ["logcat", "-G"]:
-    pass
-elif a[:1] == ["logcat"] and "-d" in a:
-    open(LOG, "a").close()
-    sys.stdout.write(open(LOG, newline="").read())
-elif a[:1] == ["logcat"]:
-    open(os.path.join(D, "FOLLOWED_LOGCAT"), "w").write("a follow-mode logcat was started\n")  # must not happen in a06-sim-test
-    open(LOG, "a").close()
-    os.execvp("tail", ["tail", "-f", "-n", "+1", LOG])
+elif a[:1] == ["logcat"] or cmd.startswith("logcat "):
+    logcat(" ".join(a).split("logcat", 1)[1].split())
+elif a[:2] == ["exec-out", "screencap"]:
+    note("order.log", "screencap")
+    sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\nfake screenshot")
+elif cmd.startswith("pidof"):
+    note("order.log", "pidof")
+    if os.environ.get("FAKE_DEAD") or cmd.split()[-1] != "dev.santi.bed.sim":
+        sys.exit(1)
+    print("19970\r")
 elif a[:2] == ["exec-out", "cat"]:
     sys.stdout.write(open(os.path.join(D, "ui.xml"), encoding="utf-8").read())
 elif a[:1] == ["pull"]:
     open(a[2], "w").write("mp4")
 elif cmd.startswith("dumpsys window"):
-    print(f"    isKeyguardShowing={'true' if os.environ.get('FAKE_LOCKED') else 'false'}\r")
+    note("order.log", "dumpsys")
+    sys.stdout.write(dumpsys_window())
 elif cmd.startswith("dumpsys package"):
     print("    versionName=0.1.40-sim\r")
 elif cmd.startswith("pm path"):
@@ -75,8 +224,24 @@ elif cmd.startswith("ls /sdcard"):
     print("Download\r\nbed-sim-1.mp4\r")
 elif cmd.startswith("screenrecord"):
     time.sleep(2)
+elif cmd.startswith("input keyevent"):
+    note("keys.log", a[-1])
+    note("order.log", a[-1])
+elif cmd.startswith("am start"):
+    note("am.log", cmd)
+    print("Starting: Intent { act=android.intent.action.MAIN cmp=dev.santi.bed.sim/dev.santi.bed.MainActivity }\r")
 elif cmd.startswith("am instrument"):
-    sys.stdout.write(open(os.path.join(FX, f"instrument-{os.environ.get('FAKE_INSTRUMENT', 'pass')}.txt")).read().replace("\n", "\r\n"))
+    note("instrument.log", cmd)
+    note("order.log", "instrument")
+    append([logline(1796186100.123, "BedProof", "MEASURE release->STOP n=24 worst=9 median=4 frames_after=0 limit=100")])
+    if os.environ.get("FAKE_ABORT"):
+        append([logline(1796186101.456, "BedProof", "FOCUS-ABORT foco robado por SearcleTip")])
+        out = crashed_instrument()
+    elif os.environ.get("FAKE_CUT"):
+        out = first_passed()
+    else:
+        out = open(os.path.join(FX, f"instrument-{os.environ.get('FAKE_INSTRUMENT', 'pass')}.txt")).read()
+    sys.stdout.write(out.replace("\n", "\r\n"))
 elif cmd.startswith("input swipe"):
     ms = int(a[7])  # shell input swipe x y x y ms
     brk = int(os.environ.get("FAKE_HOLD_BREAK_MS", "0"))

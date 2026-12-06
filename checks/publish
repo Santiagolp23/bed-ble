@@ -1,23 +1,33 @@
 #!/usr/bin/env bash
-# Publishes the debug APK: copies it to /mnt/shared/bed/bed-debug.apk and to the download page
-# (site/public, served by checks/preview as preview-bed on PREVIEW_PORT, default 8740).
+# Publishes the APKs: copies them to EXCHANGE_DIR and to the download page (SITE_DIR, served by checks/preview as
+# preview-bed on PREVIEW_PORT, default 8740). Refuses if the page's version is not the one inside every APK (AC-70).
+# Env (tests): APK_ROOT, EXCHANGE_DIR, SITE_DIR, PUBLISH_PREVIEW=off.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-APK=app/build/outputs/apk/real/debug/app-real-debug.apk
-SIM=app/build/outputs/apk/sim/debug/app-sim-debug.apk
-SIM_TEST=app/build/outputs/apk/androidTest/sim/debug/app-sim-debug-androidTest.apk
+APK_ROOT=${APK_ROOT:-app/build/outputs/apk}
+EXCHANGE=${EXCHANGE_DIR:-/mnt/shared/bed}
+SITE=${SITE_DIR:-site/public}
+APK=$APK_ROOT/real/debug/app-real-debug.apk
+SIM=$APK_ROOT/sim/debug/app-sim-debug.apk
+SIM_TEST=$APK_ROOT/androidTest/sim/debug/app-sim-debug-androidTest.apk
 for f in "$APK" "$SIM" "$SIM_TEST"; do [[ -f $f ]] || { echo "no APK at $f: run checks/standard first" >&2; exit 1; }; done
 VC=$(git rev-list --count HEAD)
-mkdir -p site/public
-cp "$APK" site/public/bed-debug.apk
-cp "$SIM" site/public/bed-sim.apk
-sed "s/VERSION_PLACEHOLDER/0.1.$VC (versionCode $VC, $(date +%F))/" site/index.html > site/public/index.html
-cp "$APK" /mnt/shared/bed/bed-debug.apk
-cp "$SIM" /mnt/shared/bed/bed-sim.apk
-cp "$SIM_TEST" /mnt/shared/bed/bed-sim-test.apk
-cp device/a06-test.sh device/a06-sim-test.sh device/a06-hold.sh /mnt/shared/bed/
-mkdir -p /mnt/shared/bed/lib && cp device/lib/* /mnt/shared/bed/lib/
-sha256sum site/public/bed-debug.apk | cut -c1-16
-echo "published versionCode $VC"
+PAGE=$(mktemp); trap 'rm -f "$PAGE"' EXIT
+sed "s/VERSION_PLACEHOLDER/0.1.$VC (versionCode $VC, $(date +%F))/" site/index.html > "$PAGE"
+checks/lib/version-match.sh "$PAGE" "$APK" "$SIM" "$SIM_TEST" || { echo "publish: REFUSED, nothing copied" >&2; exit 1; }
+
+mkdir -p "$SITE" "$EXCHANGE/lib"
+cp "$APK" "$SITE/bed-debug.apk"
+cp "$SIM" "$SITE/bed-sim.apk"
+cp "$PAGE" "$SITE/index.html"; chmod 644 "$SITE/index.html"
+cp "$APK" "$EXCHANGE/bed-debug.apk"
+cp "$SIM" "$EXCHANGE/bed-sim.apk"
+cp "$SIM_TEST" "$EXCHANGE/bed-sim-test.apk"
+cp device/a06-test.sh device/a06-sim-test.sh device/a06-hold.sh "$EXCHANGE/"
+cp device/lib/* "$EXCHANGE/lib/"
+checks/lib/version-match.sh "$SITE/index.html" "$SITE"/bed-{debug,sim}.apk "$EXCHANGE"/bed-{debug,sim,sim-test}.apk
+sha256sum "$SITE/bed-debug.apk" | cut -c1-16
+echo "published 0.1.$VC"
+[[ ${PUBLISH_PREVIEW:-} == off ]] && exit 0
 # Start/restart the download page as a systemd --user service that outlives this session.
 PREVIEW_PORT=${PREVIEW_PORT:-8740} PREVIEW_CMD="python3 -I site/serve.py" checks/preview

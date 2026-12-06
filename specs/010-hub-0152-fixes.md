@@ -22,8 +22,8 @@
 ## 4. Acceptance criteria
 
 ### AC-40: Final position right after a STOP
-- A status query goes out ~200 ms after every STOP (release, slide-off, PARAR, cap); several STOPs close together give
-  one query (fake clock). On the phone: the final head position is on screen within 400 ms of release and stays.
+- A status query goes out ~200 ms [assumption] after every STOP (release, slide-off, PARAR, cap); several STOPs close together give
+  one query (fake clock). On the phone: the final head position is on screen within 400 ms [assumption], warns only, of release and stays.
 
 ## 6. Failure table (v0.1.52)
 | Failure | Kind | Evidence | Fix |

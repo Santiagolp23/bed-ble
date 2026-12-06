@@ -75,7 +75,7 @@ class StopAllTest {
     }
 
     @Test
-    fun `AC-10 stopAll with massageOff during the release delay drops the delayed STOP`() {
+    fun `AC-10 AC-41 stopAll with massageOff right after a release sends its sequence and nothing else`() {
         rig.ctl.press(HEAD_UP)
         rig.sched.advanceTo(400)
         rig.ctl.release(HEAD_UP)

@@ -35,9 +35,9 @@
   a status query do not.
 
 ### AC-39: Position updates during a hold without disturbing it
-- `HoldQueries`: at most one status query per second, 150 ms after a motor frame; motor frames stay exactly every
+- `HoldQueries`: at most one status query per second [assumption], 150 ms [assumption] after a motor frame; motor frames stay exactly every
   300 ms (fake clock); none after release. On the phone: the head number rises during a 5 s hold, frames stay under
-  450 ms apart, and the number stops changing after release.
+  450 ms [assumption], warns only, apart, and the number stops changing after release.
 
 ## 6. Failure table (v0.1.47 run)
 | Failure | Kind | Evidence | Fix |

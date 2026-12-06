@@ -36,6 +36,7 @@ fun SimRule.connected() {
     waitFor("status '$want'", 5_000) { runCatching { tagText("status_chip") }.getOrNull() == want }
     // Touches injected while the window is still animating in got lost (v0.1.47 ScreenTest: no tap reached the
     // app ~1 s after focus). Wait for focus and idle; the script also turns animations off for the run.
+    guardFocus()
     waitFor("window focus", 5_000) { activity.hasWindowFocus() }
     androidx.test.uiautomator.UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation())
         .waitForIdle(2_000)
@@ -73,4 +74,33 @@ fun SimRule.startMassage() {
     if (!bed.massageOn) tap(BedCommand.MASSAGE_TOGGLE)
     waitFor("massage on") { bed.massageOn }
     Thread.sleep(400)
+}
+
+/**
+ * Spec 015 AC-67: a system pop-up (SearcleTip after Home, hub 0.1.73) must not fail every later test. BACK up to 3
+ * times; still stolen → log FOCUS-ABORT and end the instrumentation (a06-sim-test.sh reports ABORTADA, exit 3).
+ * Spec 016 AC-71: anything that is not a known pop-up fails this test instead.
+ * Dumps go to the app's external files (`focus-guard/`), pulled by the script.
+ */
+fun SimRule.guardFocus() {
+    val inst = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+    val device = androidx.test.uiautomator.UiDevice.getInstance(inst)
+    val dir = java.io.File(activity.getExternalFilesDir(null), "focus-guard").apply { mkdirs() }
+    val stamp = now()
+    val result = dev.santi.bed.testkit.FocusGuard(
+        dumpsys = { device.executeShellCommand("dumpsys window") },
+        back = { device.pressBack() },
+        save = { n, dump -> runCatching { java.io.File(dir, "focus-guard-$stamp-$n.txt").writeText(dump) } },
+        screenshot = { n -> runCatching { device.takeScreenshot(java.io.File(dir, "focus-guard-$stamp-$n.png")) } },
+        alive = { device.executeShellCommand("pidof ${dev.santi.bed.testkit.FocusGuard.PKG}").isNotBlank() },
+        crashLog = { device.executeShellCommand("logcat -d -b crash,system,events") },
+        log = { Proof.note(it) },
+        sleep = { Thread.sleep(it) },
+        now = ::now,
+    ).ensure()
+    if (result is dev.santi.bed.testkit.FocusResult.Fail) fail("focus guard: ${result.reason}")
+    if (result is dev.santi.bed.testkit.FocusResult.Stolen) {
+        Thread.sleep(300) // let logd take the FOCUS-ABORT line before the process goes
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }
 }

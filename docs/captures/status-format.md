@@ -18,3 +18,8 @@ Latency: write → reply ~40-130 ms; tap → write ~110 ms (incl. adb log overhe
 - Q1 ANSWERED: PARAR (STOP + ALL_MASSAGE_OFF + STOP) stops a running preset mid-travel. Owner saw it stop half-way.
 - Massage mode reported 2 here (byte 6) while massage off.
 Raw: D:\shared\bed\capture-preset-stop-2026-12-01.log
+
+## Tilt position (spec 014 research, 2026-12-05)
+- None seen. Bytes 13-16 were `00000000` in all 13 589 replies under /mnt/shared/bed/, incl. after 11 real-bed
+  Inclinar holds of 1-2 s (device-proof 0.1.29 / 0.1.34 logcats) [measured: n=13589 replies, n=11 holds]. Not proven
+  that the tilt motor moved during those holds. To settle: a 10 s Inclinar hold on the real bed with replies logged.

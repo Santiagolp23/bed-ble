@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,6 +46,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -116,6 +119,7 @@ fun TapKey(
     description: String? = null,
     state: String? = null,
     fireOnDown: Boolean = false,
+    dimmed: Boolean = false,
     content: @Composable (Color) -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -139,24 +143,49 @@ fun TapKey(
         else -> Modifier.clickable(source, indication = null, enabled = true, role = Role.Button, onClick = onTap)
     }
     val stateful = if (state == null) Modifier else Modifier.semantics { stateDescription = state; selected = lit }
-    KeyBox(enabled, lit = pressed || lit, modifier.then(stateful).then(click), description, content)
+    KeyBox(enabled, lit = pressed || lit, modifier.then(stateful).then(click), description, content, dimmed)
 }
 
 @Composable
 fun TapButton(text: String, enabled: Boolean, onTap: () -> Unit, modifier: Modifier = Modifier) =
     TapKey(enabled, onTap, modifier) { KeyText(text, it) }
 
+/**
+ * A key's label: always one line (spec 014 AC-64). If it does not fit at [size] (large phone font), it is drawn
+ * smaller, in 0.5 sp steps down to [MIN_LABEL_SP], instead of wrapping ("Gravedad cero" took two lines at font 1.3,
+ * hub 0.1.68). The size is picked here by measuring, not by Compose's autoSize: autoSize hides the size it drew at
+ * from the semantics layout, so the cut / min-size checks (testkit) would measure the wrong text.
+ */
 @Composable
 fun KeyText(text: String, color: Color, size: Int = 17, bold: Boolean = false) {
-    Text(
-        text,
-        color = color,
-        fontSize = size.sp,
-        fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium,
-        textAlign = TextAlign.Center,
-        lineHeight = (size + 2).sp,
-    )
+    val weight = if (bold) FontWeight.Bold else FontWeight.Medium
+    val base = LocalTextStyle.current.merge(fontWeight = weight, textAlign = TextAlign.Center)
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(contentAlignment = Alignment.Center) {
+        val maxW = constraints.maxWidth
+        val fit = remember(text, size, base, maxW, measurer) {
+            if (!constraints.hasBoundedWidth) return@remember size.toFloat()
+            var s = size.toFloat()
+            while (s > MIN_LABEL_SP &&
+                measurer.measure(text, base.copy(fontSize = s.sp), maxLines = 1, softWrap = false).size.width > maxW
+            ) s -= 0.5f
+            s.coerceAtLeast(MIN_LABEL_SP.toFloat())
+        }
+        Text(
+            text,
+            color = color,
+            fontSize = fit.sp,
+            fontWeight = weight,
+            textAlign = TextAlign.Center,
+            lineHeight = (fit + 2).sp,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
 }
+
+/** Smallest size a key label may shrink to (spec 014 A-38, [assumption] still readable on the A06). */
+const val MIN_LABEL_SP = 10
 
 /** A remote key: rounded, dims when disabled, glows when lit. Content gets its color. */
 @Composable
@@ -166,12 +195,14 @@ private fun KeyBox(
     modifier: Modifier,
     description: String?,
     content: @Composable (Color) -> Unit,
+    dimmed: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     Box(
         modifier
             .heightIn(min = 44.dp)
-            .alpha(if (enabled) 1f else 0.35f) // before background(), so the whole key fades
+            // Before background(), so the whole key fades. Dimmed = looks disabled but still taps (spec 014 AC-63).
+            .alpha(if (enabled && !dimmed) 1f else 0.35f)
             .clip(RoundedCornerShape(14.dp))
             .background(if (lit) Glow else colors.surfaceVariant)
             .semantics {

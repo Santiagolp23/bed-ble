@@ -2,6 +2,8 @@ package dev.santi.bed.sim
 
 import android.os.SystemClock
 import android.view.InputDevice
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.platform.app.InstrumentationRegistry
@@ -55,8 +57,13 @@ class SystemTouch(private val rule: SimRule) {
         return (loc[0] + b.center.x) to (loc[1] + b.center.y)
     }
 
-    fun down(tag: String, id: Int = 0) {
-        val p = center(tag)
+    fun down(tag: String, id: Int = 0) = downAt(center(tag), id)
+
+    /**
+     * A finger down at a screen point [p] (e.g. a caption between keys). With [retry] = false a refused injection
+     * throws at once (no retry that would restart the gesture): use it when the exact stream matters (c1b).
+     */
+    fun downAt(p: Pair<Float, Float>, id: Int = 0, retry: Boolean = true) {
         val first = pointers.isEmpty()
         if (first) downTime = SystemClock.uptimeMillis()
         pointers[id] = p
@@ -64,6 +71,7 @@ class SystemTouch(private val rule: SimRule) {
         val action = if (first) MotionEvent.ACTION_DOWN else MotionEvent.ACTION_POINTER_DOWN or (pointers.keys.indexOf(id) shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
         // Right after the app comes back from the background the system sometimes refuses the first touch
         // (hub v0.1.52, CancelTest setUp 0.6 s after focus): retry the finger-down for up to ~2 s.
+        if (!retry) return inject(action)
         var tries = 0
         while (!tryInject(action)) {
             check(++tries < 10) { "the system refused the injected touch 10 times" }
@@ -73,7 +81,52 @@ class SystemTouch(private val rule: SimRule) {
         }
     }
 
+    /**
+     * Lifts the only finger and returns (just before, just after) the injection. Injection waits until the app has
+     * handled the event, so "after" is when the app knew the finger was up (spec 011: latency counts from "before",
+     * motor frames count as "after the end" from "after").
+     */
+    fun upTimed(): Pair<Long, Long> {
+        val before = SystemClock.uptimeMillis()
+        up()
+        return before to SystemClock.uptimeMillis()
+    }
 
+    /**
+     * Presses the power button like `adb shell input keyevent KEYCODE_POWER` (down + up), but injected from here so the
+     * press time is exact (the shell `input` tool first starts a JVM). Returns the time just before the press.
+     */
+    fun pressPower(): Long {
+        val at = SystemClock.uptimeMillis()
+        for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            val t = SystemClock.uptimeMillis()
+            val ev = KeyEvent(at, t, action, KeyEvent.KEYCODE_POWER, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0,
+                InputDevice.SOURCE_KEYBOARD)
+            check(automation.injectInputEvent(ev, true)) { "the system refused the power key" }
+        }
+        return at
+    }
+
+    /** Injects ACTION_CANCEL for the fingers down (Android taking the gesture) and returns (just before, just after). */
+    fun cancelTimed(): Pair<Long, Long> {
+        val before = SystemClock.uptimeMillis()
+        inject(MotionEvent.ACTION_CANCEL)
+        pointers.clear()
+        return before to SystemClock.uptimeMillis()
+    }
+
+    /** Forgets the fingers after the window went away (screen off): a best-effort lift, refusals ignored. */
+    fun abandon() {
+        if (pointers.size == 1) tryInject(MotionEvent.ACTION_CANCEL)
+        pointers.clear()
+    }
+
+    /** Lifts every finger still down (second fingers first), refusals ignored: cleanup after a failed round. */
+    fun liftAll() {
+        while (pointers.size > 1) runCatching { up(pointers.keys.last()) }.onFailure { pointers.remove(pointers.keys.last()) }
+        if (pointers.isNotEmpty()) runCatching { up(pointers.keys.first()) }
+        pointers.clear()
+    }
 
     fun up(id: Int = 0) {
         val action = if (pointers.size == 1) MotionEvent.ACTION_UP else MotionEvent.ACTION_POINTER_UP or (pointers.keys.indexOf(id) shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
@@ -112,7 +165,9 @@ class SystemTouch(private val rule: SimRule) {
         }
         val ev = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, ids.size, props, coords, 0, 0, 1f, 1f, 0, 0,
             InputDevice.SOURCE_TOUCHSCREEN, 0)
-        check(automation.injectInputEvent(ev, true)) { "the system refused the injected touch" }
+        check(automation.injectInputEvent(ev, true)) {
+            "the system refused the injected touch ${MotionEvent.actionToString(action)} pointers=$ids"
+        }
         ev.recycle()
     }
 

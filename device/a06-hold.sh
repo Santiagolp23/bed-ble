@@ -27,8 +27,8 @@ sh_() { adb shell "$@" | tr -d '\r'; }
 desc="${DESC[$KEY]:-}"
 [[ -n $desc ]] || { echo "unknown key $KEY (use: ${!DESC[*]})"; exit 2; }
 [[ "$(adb get-state 2>/dev/null | tr -d '\r')" == device ]] || { echo "REFUSED: no phone on adb"; exit 2; }
-if sh_ dumpsys window | grep -q 'isKeyguardShowing=true'; then echo "REFUSED: the phone is locked"; exit 2; fi
-sh_ pm path "$PKG" | grep -q package: || { echo "REFUSED: $PKG (Cama SIMULADO) is not installed"; exit 2; }
+if sh_ dumpsys window | grep 'isKeyguardShowing=true' >/dev/null; then echo "REFUSED: the phone is locked"; exit 2; fi
+sh_ pm path "$PKG" | grep package: >/dev/null || { echo "REFUSED: $PKG (Cama SIMULADO) is not installed"; exit 2; }
 
 sh_ am start -n "$PKG/dev.santi.bed.MainActivity" >/dev/null
 sleep 2

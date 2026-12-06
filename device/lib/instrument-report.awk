@@ -16,7 +16,7 @@ function esc(s) { gsub(/&/, "\\&amp;", s); gsub(/</, "\\&lt;", s); gsub(/>/, "\\
   }
   delete cur; last = ""; next
 }
-/^INSTRUMENTATION_(RESULT|FAILED|CODE)/ { tail = tail $0 "\n"; if ($0 ~ /FAILED|shortMsg|Process crashed/) crashed = 1; next }
+/^INSTRUMENTATION_(RESULT|FAILED|CODE)/ { tail = tail $0 "\n"; if ($0 == "INSTRUMENTATION_CODE: -1") ended = 1; if ($0 ~ /FAILED|shortMsg|Process crashed/) crashed = 1; next }
 last != "" { cur[last] = cur[last] "\n" $0; next }
 END {
   printf "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"bed-sim-on-device\" tests=\"%d\" failures=\"%d\" skipped=\"%d\">\n", n, fail, skip > xml
@@ -32,6 +32,7 @@ END {
     printf "FAIL %s.%s\n     %s\n", cls[i], name[i], s
   }
   printf "tests: %d  passed: %d  failed: %d  skipped: %d\n", n, pass, fail, skip
+  if (!ended) crashed = 1  # no normal end (cable pulled, process killed): never a PASS (spec 016 AC-73)
   if (crashed) printf "instrumentation crashed or was cut short:\n%s", tail
   if (n > 0 && fail == 0 && !crashed) print "RESULT: PASS"; else print "RESULT: FAIL"
 }

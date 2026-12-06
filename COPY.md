@@ -77,6 +77,7 @@ You own these words. Change the text column, tell me, and I'll update
 | `massage_state_unknown` | ¿? |
 | `massage_left` | quedan %1$d min |
 | `massage_timer_next_off` | otro toque: apagar |
+| `massage_timer_needs_on` | enciende el masaje |
 | `massage_level` | nivel %1$d |
 | `massage_mode_level` | Modo %1$d |
 | `massage_no_reply` | Sin respuesta de la cama |
@@ -84,8 +85,8 @@ You own these words. Change the text column, tell me, and I'll update
 | `sim_label` | SIMULADO |
 | `massage_pending` | … |
 | `massage_mode_pending` | Modo … |
-| `pos_head` | Cabeza %1$d |
-| `pos_foot` | Pies %1$d |
+| `pos_head` | Cabeza %1$d\u00A0%% |
+| `pos_foot` | Pies %1$d\u00A0%% |
 | `pos_head_unknown` | Cabeza – |
 | `pos_foot_unknown` | Pies – |
 | `confirm_forget` | ¿Olvidar esta cama y buscar otra? |
