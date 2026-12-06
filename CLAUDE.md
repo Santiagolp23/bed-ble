@@ -1,7 +1,7 @@
 # bed
 
 Android app (Kotlin + Compose) that drives the owner's Okin CB2442 bed over BLE, replacing the OKIN app.
-No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background: `docs/DESIGN.md`.
+No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). See `docs/DESIGN.md`.
 
 ## Where things are
 - `core/` pure Kotlin/JVM, no Android: `BedCommand` (the one command table), `BedController` (hold/one-shot
@@ -11,7 +11,7 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
   `WriteRetry`, `ScanPacer` (scan spacing). All safety logic, tested with a fake clock in
   `core/src/test`.
 - `app/` Android: `ble/BleLink.kt` (scan, GATT, write-without-response; one thread), `BedViewModel.kt`
-  (Android side), `MainActivity.kt` (every touch to `TouchGuard` before Compose; STOP on
+  , `MainActivity.kt` (every touch to `TouchGuard` before Compose; STOP on
   pause/focus/screen off, release link on stop),
   `ui/` (Compose; `HoldButton` sends STOP on lift or any cancel).
 - UI text: only `app/src/main/res/values/strings.xml`, mirrored in `COPY.md` (owner owns it); `checks/copy-gen`
@@ -36,7 +36,7 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
   Touches: `SystemTouch`.
   Exit 3 = ABORTADA (known pop-up kept focus after BACK x3); any doubt is FAIL (spec 016).
   Explore: `device/a06-hold.sh HEAD_UP 15` prints the simulated bed's frame timeline.
-- **real-bed smoke** (optional, owner-approved): `device/a06-test.sh`, massage keys + light only, short.
+- **real-bed smoke** (owner-approved): `device/a06-test.sh`, massage keys + light only, short.
 - `checks/publish` also copies `bed-sim.apk`, `bed-sim-test.apk` and the scripts there; refuses unless page = APK version
   (versionName = commit count at build: commit, build, publish).
 - Device fixtures (`device/test/fixtures/`): REAL captures only (spec 005).
