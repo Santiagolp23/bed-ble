@@ -14,7 +14,7 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). See `docs/
   , `MainActivity.kt` (every touch to `TouchGuard` before Compose; STOP on
   pause/focus/screen off, release link on stop),
   `ui/` (Compose; `HoldButton` sends STOP on lift or any cancel).
-- UI text: only `app/src/main/res/values/strings.xml`, mirrored in `COPY.md` (owner owns it); `checks/copy-gen`
+- UI text: only `app/src/main/res/values/strings.xml`, mirrored in `COPY.md`; `checks/copy-gen`
   rewrites COPY.md's table after a strings change.
 - Massage: `StatusDecoder` (17-byte reply, `docs/captures/status-format.md`), `MassageState` (shown state: on/off and
   timer predicted, mode/levels pending "…" until the bed answers; STALE after 5 s), `StatusPoller` (`00b0` every 2 s,
