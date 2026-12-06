@@ -86,3 +86,8 @@
 - BedViewModel.press: a very quick tap on a motor key (lifted before the BLE thread runs bind) now sends only a STOP and no motor frame. That is safe, but it changes behaviour without an AC for it.
 - TouchGuard: ending the hold when a second finger goes down anywhere rests on ✏️ A-31, which the owner has not confirmed yet.
 - BedViewModel.onEvent: the unbind on every event except a motor Started relies on BedController's pre-emption STOP not firing Stopped. If that changes, a new hold would be unbound right after bind and the watchdog would stop it within 300 ms. That fails safe.
+
+## 2026-12-06 iter/015-foot-max-focus-guard round 1
+- FocusGuard.ensure() and focus_guard wait up to another 2 s for focus after each BACK, on top of the 700 ms pause. AC-67 says to read again after 700 ms, so a stuck window costs about 3×2 s more before the abort. The outcome is the same.
+- The diff range starts at 4b61b90, which also takes in specs 011–014. For those I only checked the code that touches spec 015 (PositionPercent, FakeBed range, FocusGuard, focus-guard.sh, a06-sim-test.sh, fake-adb-sim, sim-smoke.sh).
+- guardFocus() kills the test process with killProcess. Any test that is running when that happens shows as a crash in instrument-raw.txt, and the summary's test counts above the RESULT: ABORTADA line come from that partial output. That matches AC-68, but whoever reads the summary should know where those counts come from.
