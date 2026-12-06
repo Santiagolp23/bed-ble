@@ -22,7 +22,8 @@
 # Records the screen (3-minute segments, adb screenrecord's limit) and pulls videos, logcat, the raw
 # instrumentation output and a JUnit XML into /d/exchange/bed/device-proof/<version>-sim/<date-time>[-<classes>]/.
 # Env: ADB (default "/c/Program Files/platform-tools/adb.exe"), OUT_ROOT (default /d/exchange/bed/device-proof).
-# Exit: 0 PASS, 1 FAIL, 2 refused (locked phone, no phone, missing APK).
+# Exit: 0 PASS, 1 FAIL, 2 refused (locked phone, no phone, missing APK), 3 ABORTADA: a system window kept the focus
+# (spec 015: BACK x3 failed, before the suite or inside it), so the run says nothing about the app.
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
 
@@ -39,6 +40,7 @@ adb() { "$ADB" "$@"; }
 sh_() { adb shell "$@" | tr -d '\r'; }
 winpath() { command -v cygpath >/dev/null && cygpath -w "$1" || printf '%s' "$1"; }  # adb.exe needs C:\ paths
 here="$(cd "$(dirname "$0")" && pwd)"
+source "$here/lib/focus-guard.sh"
 
 [[ "$(adb get-state 2>/dev/null | tr -d '\r')" == device ]] || { echo "REFUSED: no phone on adb"; exit 2; }
 for f in "$APK" "$TEST_APK"; do [[ -f $f ]] || { echo "REFUSED: missing $f"; exit 2; }; done
@@ -82,6 +84,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Spec 015 AC-68: open the app and clear any system window that holds the focus before the suite starts.
+FG_DIR="/sdcard/Android/data/$PKG/files/focus-guard"  # the on-device guard's dumps (SimTestSupport.guardFocus)
+sh_ rm -rf "$FG_DIR" >/dev/null
+sh_ am start -W -n "$PKG/dev.santi.bed.MainActivity" >/dev/null
+if STOLEN=$(focus_guard "$OUT"); then sh_ am force-stop "$PKG" >/dev/null
+else
+  echo "ABORTADA: foco robado por $STOLEN (BACK x3; dumpsys in $OUT/focus-guard-*.txt). No test was run." | tee "$OUT/summary.txt"
+  exit 3
+fi
+
 echo "== running the on-device suite (${CLASS:-all classes, about 8 minutes})"
 ARGS=(-w -r)
 [[ -n $CLASS ]] && ARGS+=(-e class "$CLASS")
@@ -90,6 +102,7 @@ adb shell am instrument "${ARGS[@]}" "$RUNNER" | tr -d '\r' | tee "$OUT/instrume
        /^INSTRUMENTATION_STATUS_CODE: / { c = $2 + 0; if (c == 0) print "  ok   " t; else if (c < 0) print "  FAIL " t; fflush() }'
 cleanup; trap - EXIT; sleep 3
 adb logcat -d -v epoch -s BedSim:I BedUi:I BedNotify:I BedProof:I TestRunner:I > "$OUT/logcat.txt" 2>/dev/null
+adb pull "$FG_DIR" "$(winpath "$OUT")" >/dev/null 2>&1; sh_ rm -rf "$FG_DIR" >/dev/null
 for f in $(sh_ ls /sdcard/ | grep '^bed-sim-[0-9]*\.mp4$'); do adb pull "/sdcard/$f" "$(winpath "$OUT/$f")" >/dev/null 2>&1; sh_ rm "/sdcard/$f"; done
 
 {
@@ -104,5 +117,12 @@ for f in $(sh_ ls /sdcard/ | grep '^bed-sim-[0-9]*\.mp4$'); do adb pull "/sdcard
     echo "measured (limit 100 ms = owner threshold; WARN = [assumption], does not fail):"
     grep -E 'BedProof *: (MEASURE|WARN)' "$OUT/logcat.txt" | sed -E 's/^.*BedProof *: /  /'
   fi
-} | tee "$OUT/summary.txt"
+} > "$OUT/summary.txt"
+# Spec 015 AC-68: the on-device guard ended the run; the counts above are not an app result.
+ABORT=$(sed -n 's/.*BedProof *: FOCUS-ABORT \(foco robado por .*\)$/\1/p' "$OUT/logcat.txt" | tr -d '\r' | head -1)
+if [[ -n $ABORT ]]; then
+  sed -i '/^RESULT: /d' "$OUT/summary.txt"; echo "RESULT: ABORTADA $ABORT" >> "$OUT/summary.txt"
+fi
+cat "$OUT/summary.txt"
+[[ -n $ABORT ]] && exit 3
 grep -q '^RESULT: PASS' "$OUT/summary.txt"

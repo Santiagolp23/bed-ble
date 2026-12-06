@@ -4,13 +4,14 @@ package bed.core
 data class Percent(val value: Int, val overMax: Boolean)
 
 /**
- * Head/foot position as a percent of the measured range (spec 013 AC-52/53). Maxima: head 3948, foot 2294
- * [measured: n=1, real bed 2026-12-02, /mnt/shared/bed/status-format.md]. 0 % = the flat reading: head 0, foot 12
+ * Head/foot position as a percent of the measured range (spec 013 AC-52/53). 100 % = the LOWER of two measured tops
+ * (spec 015 AC-65), so the top always reads 100 %: head 3948 (other 3978), foot 2195 (other 2294)
+ * [measured: n=2 each, real bed 2026-12-02 and 2026-12-05, /mnt/shared/bed/status-format.md]. 0 % = the flat reading: head 0, foot 12
  * [measured: n=1, docs/captures/capture-preset-stop-2026-12-01.log] (A-34). Clamped to 0..100, half rounds up.
  */
 object PositionPercent {
     const val HEAD_MAX = 3948
-    const val FOOT_MAX = 2294
+    const val FOOT_MAX = 2195
     const val FOOT_FLAT = 12
 
     fun head(raw: Int): Percent = of(raw, 0, HEAD_MAX)

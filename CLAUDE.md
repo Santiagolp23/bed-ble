@@ -32,7 +32,8 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
   ("Cama SIMULADO", `dev.santi.bed.sim`, a `FakeBed` inside, never the real bed) + `bed-sim-test.apk` and runs
   `app/src/androidTestSim` on the phone (~12 min; `--class` for pieces), with video, a per-hold evidence table and
   `BedProof` MEASURE lines (worst end → STOP; limit 100 ms, spec 011; [assumption] limits only WARN).
-  Tests touch like a finger (`SystemTouch`, UiAutomation): Compose test injection misfired on the A06.
+  Tests touch like a finger (`SystemTouch`, UiAutomation).
+  Exit 3 = ABORTADA (system window kept focus after BACK x3, spec 015).
   Explore: `device/a06-hold.sh HEAD_UP 15` prints the simulated bed's frame timeline.
 - **real-bed smoke** (optional, owner-approved): `device/a06-test.sh`, massage keys + light only, short.
 - `checks/publish` also copies `bed-sim.apk`, `bed-sim-test.apk` and the scripts there.

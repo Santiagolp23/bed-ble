@@ -58,6 +58,7 @@ class FocusGuardTest {
         var t = 0L
         val backTimes = mutableListOf<Long>()
         val reads = mutableListOf<Long>()
+        val readsBeforeBack = mutableListOf<Int>() // how many dumpsys reads had happened when each BACK was sent
         val saved = mutableListOf<Pair<Int, String>>()
         val logs = mutableListOf<String>()
         val backs get() = backTimes.size
@@ -69,7 +70,7 @@ class FocusGuardTest {
             if (p.reads.size > 10_000) fail("dumpsys read 10000 times: the guard never gives up")
             dumpsys(p.focusAt(p.t, p.backs))
         },
-        back = { p.backTimes += p.t },
+        back = { p.backTimes += p.t; p.readsBeforeBack += p.reads.size },
         save = { attempt, dump -> p.saved += attempt to dump },
         log = { p.logs += it },
         sleep = { ms -> p.t += ms },
@@ -143,9 +144,12 @@ class FocusGuardTest {
     fun `AC-67 waits 700 ms after each BACK before reading again`() {
         val p = Phone { _, _ -> SEARCLE }
         ensure(p)
-        for (b in p.backTimes) {
-            assertTrue(p.reads.none { it in b until b + 700 }, "read within 700 ms of the BACK at $b: ${p.reads}")
-            assertTrue(p.reads.any { it >= b + 700 }, "no read 700 ms after the BACK at $b: ${p.reads}")
+        // The fake clock does not move between the read that shows SearcleTip and the BACK it causes, so order (not
+        // time) says which reads came after a BACK: every one of them must be at least 700 ms later.
+        p.backTimes.forEachIndexed { i, b ->
+            val after = p.reads.drop(p.readsBeforeBack[i])
+            assertTrue(after.isNotEmpty(), "no read after the BACK at $b: ${p.reads}")
+            assertTrue(after.all { it >= b + 700 }, "read within 700 ms of the BACK at $b: ${p.reads}")
         }
     }
 

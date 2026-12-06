@@ -8,7 +8,7 @@ package bed.core
  * - Motors (0..100, [FULL_TRAVEL_MS] end to end) move only while their frames keep arriving; they stop
  *   [DEADMAN_MS] after the last frame, or at once on STOP ("no key pressed"). Spec 013: any frame with only motor
  *   bits ([MotorBits]) is the full key state: each motor whose bit is set moves, a motor whose bit is absent (or with
- *   both of its bits set) stops at once. Raw positions use the measured range (head 0..3948, foot 12..2294).
+ *   both of its bits set) stops at once. Raw positions use the measured range (head 0..3948, foot 12..2195; spec 015).
  * - Presets travel to a target; any key press stops them (PARAR's massage-off key stopped a preset half-way on
  *   the real bed, Q1); a plain STOP does not (the official app sends STOP 105 ms after every preset).
  * - Massage: the state machine seen in the capture; replies to `00b0` after [replyLatencyMs].
@@ -228,7 +228,7 @@ class FakeBed(
         0x00, 0x00, 0x00, 0x00,
     )
 
-    // Real units: flat = head 0, foot 12; maxima head 3948, foot 2294 [measured: n=1, real bed 2026-12-02]. The sim's
+    // Real units: flat = head 0, foot 12; maxima head 3948, foot 2195 (PositionPercent, spec 015). The sim's
     // 0..100 maps onto that range (spec 013 AC-60), so the screen's percent equals the sim's position.
     private fun rawHead() = Math.round(pos.getValue(Motor.HEAD) * PositionPercent.HEAD_MAX / 100).toInt()
     private fun rawFoot() = PositionPercent.FOOT_FLAT +
