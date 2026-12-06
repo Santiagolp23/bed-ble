@@ -108,6 +108,7 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
             onFound = { list -> _ui.update { it.copy(found = list) } },
             onLinkLost = { remote.linkLost() },
             onNotify = ::onNotify,
+            mayMove = { remote.mayMove(it) },
         ),
     )
     private val tx = TrackingSink(link)
@@ -168,6 +169,9 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
         remote.onTouch(action, id, onMotorKey = onKey, eventTime = ev.eventTime)
     }
 
+    /** UI thread, once the screen has handled that event. */
+    fun onRawTouchDone() = remote.onTouchDone()
+
     private val massage = MassageModel()
     private var shown = newMassageState()
     private val poller = StatusPoller(scheduler, busy = { remote.busy }, sendQuery = ::sendQuery)
@@ -200,6 +204,7 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
 
     private fun onLinkState(s: LinkState) {
         _ui.update { it.copy(link = s) }
+        remote.onConnected(s == LinkState.CONNECTED)
         if (s == LinkState.CONNECTED) {
             massage.reset() // a new connection: we no longer know what the bed is doing
             shown = newMassageState()
@@ -277,19 +282,25 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
 
     fun onForeground() = post { link.setForeground(true) }
 
-    fun onBackground() = post {
-        poller.stop()
-        remote.stopMotion()
-        link.setForeground(false)
+    fun onBackground() {
+        remote.dropPresses()
+        post {
+            poller.stop()
+            remote.stopMotion()
+            link.setForeground(false)
+        }
     }
 
     override fun onPermissionsChanged() = post { link.start() }
 
     override fun choose(bed: FoundBed) = post { link.choose(bed.address) }
 
-    override fun changeBed() = post {
-        remote.stopMotion()
-        link.forgetBed()
+    override fun changeBed() {
+        remote.dropPresses()
+        post {
+            remote.stopMotion()
+            link.forgetBed()
+        }
     }
 
     override fun dismissMessage() = _ui.update { it.copy(message = null) }

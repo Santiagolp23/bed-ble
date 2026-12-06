@@ -64,7 +64,11 @@ class MainActivity : ComponentActivity() {
     /** Every touch goes to the hold guard before Compose sees it (spec 011 round 2, AC-48). */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         vm.onRawTouch(ev)
-        return super.dispatchTouchEvent(ev)
+        try {
+            return super.dispatchTouchEvent(ev)
+        } finally {
+            vm.onRawTouchDone()
+        }
     }
 
     override fun onStop() {

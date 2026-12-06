@@ -38,7 +38,7 @@ Nothing is stored to be sent on reconnect.
 
 ## 4. Acceptance criteria
 **Stop** = PARAR, gesture cancel (ACTION_CANCEL, slid off), second finger outside motor keys or third finger while a motor
-key is pressed, focus lost, pause, screen off, background, disconnect, 60 s cap, watchdog, write failure.
+key is pressed, focus lost, pause, screen off, background, disconnect, 60 s cap, write failure.
 Lifting a finger is not a stop. **Fresh press** = a finger that went down after the stop, with the app connected.
 
 ### AC-74: PARAR beats a queued key

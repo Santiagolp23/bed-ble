@@ -7,10 +7,11 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
 - `core/` pure Kotlin/JVM, no Android: `BedCommand` (the one command table), `BedController` (hold/one-shot
   timing, STOP rules, pre-emption, 60 s cap; STOP at once on release), `HoldWatch` (screen off mid-hold → STOP),
   `TouchGuard` (raw touches: CANCEL / new DOWN / lift end a hold; 300 ms finger-down watchdog),
-  `ScanPacer` (scan spacing). All safety logic lives here, tested
-  with a fake clock in `core/src/test`.
+  `BedRemote` (press/stop order; after a stop only a fresh press moves: spec 017),
+  `WriteRetry`, `ScanPacer` (scan spacing). All safety logic, tested with a fake clock in
+  `core/src/test`.
 - `app/` Android: `ble/BleLink.kt` (scan, GATT, write-without-response; one thread), `BedViewModel.kt`
-  (posts every call there), `MainActivity.kt` (every touch to `TouchGuard` before Compose; STOP on
+  (Android side), `MainActivity.kt` (every touch to `TouchGuard` before Compose; STOP on
   pause/focus/screen off, release link on stop),
   `ui/` (Compose; `HoldButton` sends STOP on lift or any cancel).
 - UI text: only `app/src/main/res/values/strings.xml`, mirrored in `COPY.md` (owner owns it); `checks/copy-gen`
@@ -32,7 +33,7 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
   ("Cama SIMULADO", `dev.santi.bed.sim`, a `FakeBed` inside, never the real bed) + `bed-sim-test.apk` and runs
   `app/src/androidTestSim` on the phone (~12 min; `--class` for pieces), with video, a per-hold evidence table and
   `BedProof` MEASURE lines (worst end → STOP; limit 100 ms, spec 011; [assumption] limits only WARN).
-  Tests touch like a finger (`SystemTouch`, UiAutomation).
+  Touches: `SystemTouch`.
   Exit 3 = ABORTADA (known pop-up kept focus after BACK x3); any doubt is FAIL (spec 016).
   Explore: `device/a06-hold.sh HEAD_UP 15` prints the simulated bed's frame timeline.
 - **real-bed smoke** (optional, owner-approved): `device/a06-test.sh`, massage keys + light only, short.

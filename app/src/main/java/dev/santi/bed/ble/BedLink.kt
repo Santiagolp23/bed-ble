@@ -19,5 +19,7 @@ class LinkCallbacks(
     val onFound: (List<FoundBed>) -> Unit,
     val onLinkLost: () -> Unit,
     val onNotify: (ByteArray) -> Unit,
+    /** Asked before every write try (spec 017): false = a stop came, this frame must not move the bed. */
+    val mayMove: (ByteArray) -> Boolean,
 )
 

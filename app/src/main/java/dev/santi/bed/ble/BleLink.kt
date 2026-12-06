@@ -58,7 +58,8 @@ class BleLink(
     private val onState: (LinkState) -> Unit,
     private val onFound: (List<FoundBed>) -> Unit,
     private val onLinkLost: () -> Unit,
-    private val onNotify: (ByteArray) -> Unit = {},
+    private val onNotify: (ByteArray) -> Unit,
+    mayMove: (ByteArray) -> Boolean,
 ) : BedLink {
     private val adapter: BluetoothAdapter? = ctx.getSystemService(BluetoothManager::class.java)?.adapter
     private var gatt: BluetoothGatt? = null
@@ -71,7 +72,7 @@ class BleLink(
     override var isReady = false
         private set
 
-    private val writes = WriteRetry()
+    private val writes = WriteRetry(mayMove)
     private val retry = Runnable { start() }
     private val connectTimeout = Runnable { onConnectFailed() }
     private val release = Runnable { closeGatt() }

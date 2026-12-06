@@ -183,6 +183,9 @@ class BedController(
             sink.send(frame)
             if (isStop) onStopSent()
             return true
+        } catch (_: StopRequested) { // a stop was touched while this frame waited: the hold ends here (spec 017)
+            stopNow()
+            return false
         } catch (e: Exception) {
             reset()
             if (!isStop) runCatching { sink.send(BedCommand.STOP.frame) }

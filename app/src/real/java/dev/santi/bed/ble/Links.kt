@@ -13,5 +13,5 @@ object Links {
     const val HOLD_QUERIES = true
 
     fun create(ctx: Context, handler: Handler, prefs: BedPrefs, cb: LinkCallbacks): BedLink =
-        BleLink(ctx, handler, prefs, cb.onState, cb.onFound, cb.onLinkLost, cb.onNotify)
+        BleLink(ctx, handler, prefs, cb.onState, cb.onFound, cb.onLinkLost, cb.onNotify, cb.mayMove)
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.util.Log
 import bed.core.FakeBed
+import bed.core.WriteRetry
 import dev.santi.bed.BedPrefs
 import java.io.IOException
 
@@ -20,6 +21,15 @@ object Links {
     var bed: FakeBed? = null
         private set
 
+    /** Test fault (spec 017): the next write blocks the BLE thread this long, like a busy Bluetooth stack (only longer). */
+    @Volatile
+    var stallNextWriteMs = 0L
+
+    /** Test fault (spec 017): drops the link now; it comes back [ms] later. */
+    @Volatile
+    var dropLink: (ms: Long) -> Unit = {}
+        private set
+
     fun create(ctx: Context, handler: Handler, prefs: BedPrefs, cb: LinkCallbacks): BedLink {
         val fake = FakeBed(
             HandlerScheduler(handler),
@@ -28,7 +38,7 @@ object Links {
         )
         bed = fake
         fake.start()
-        return SimLink(handler, cb, fake)
+        return SimLink(handler, cb, fake).also { link -> dropLink = { ms -> handler.post { link.drop(ms) } } }
     }
 }
 
@@ -38,6 +48,7 @@ private const val CONNECT_MS = 300L
 /** Behaves like BleLink seen from the app: connects in the foreground, lets go in the background. */
 private class SimLink(private val handler: Handler, private val cb: LinkCallbacks, private val bed: FakeBed) : BedLink {
     private var foreground = false
+    private val writes = WriteRetry(cb.mayMove)
     private val connect = Runnable {
         if (foreground) {
             isReady = true
@@ -66,7 +77,21 @@ private class SimLink(private val handler: Handler, private val cb: LinkCallback
 
     override fun send(frame: ByteArray) {
         if (!isReady) throw IOException("not connected")
-        bed.receive(frame)
+        writes.send(frame) {
+            val stall = Links.stallNextWriteMs
+            Links.stallNextWriteMs = 0
+            if (stall > 0) Thread.sleep(stall)
+            bed.receive(it)
+            true
+        }
+    }
+
+    fun drop(ms: Long) {
+        isReady = false
+        handler.removeCallbacks(connect)
+        cb.onLinkLost()
+        cb.onState(LinkState.SEARCHING)
+        handler.postDelayed(connect, ms)
     }
 
     override fun choose(address: String) = start()

@@ -3,8 +3,8 @@ package bed.core
 /** Raw window touch actions (Android's MotionEvent.actionMasked), without Android. */
 enum class TouchAction { DOWN, POINTER_DOWN, MOVE, POINTER_UP, UP, CANCEL, OTHER }
 
-/** One finger of one gesture: the same pointer id in a later gesture is a different finger. */
-data class TouchToken(val id: Int, val gesture: Long)
+/** One finger of one gesture. [n] counts finger-downs: the same pointer id going down again is a different finger. */
+data class TouchToken(val id: Int, val gesture: Long, val n: Long = 0)
 
 /**
  * Knows from the raw window touch stream whether the finger holding a motor key is still down (spec 011 round 2).
@@ -22,11 +22,17 @@ data class TouchToken(val id: Int, val gesture: Long)
  * - `up`: the held finger lifted (a clean release).
  * Spec 013: up to two holds, each bound to its own finger ([bind] with `alongside`); a second finger on a motor key
  * ([onTouch] `onMotorKey`) keeps the first hold.
+ * Spec 017: a stop ([stop], ACTION_CANCEL, or a touch that cuts a pressed motor key) spends every finger that went
+ * down before it. A spent finger never starts or restarts anything ([fresh] is false), however late its press runs.
  * Thread-safe: every method holds the lock; [onEnd] runs after it is released.
  */
 class TouchGuard(private val onEnd: (BedCommand, String) -> Unit) {
     private var gesture = 0L
-    private val down = mutableMapOf<Int, Long>() // pointer id -> gesture it went down in
+    private var count = 0L // finger-downs so far
+    private var spent = 0L // fingers up to this one went down before the last stop
+    private var touching: TouchToken? = null // the finger of the raw event the screen is handling now
+    private val onKeys = mutableSetOf<Long>() // fingers that pressed a motor key, bound already or still queued
+    private val down = mutableMapOf<Int, TouchToken>() // pointer id -> the finger
     private var last: TouchToken? = null
     private val holds = linkedMapOf<BedCommand, TouchToken>() // at most 2 (spec 013)
 
@@ -37,35 +43,62 @@ class TouchGuard(private val onEnd: (BedCommand, String) -> Unit) {
     @Synchronized
     fun current(): TouchToken? = last?.takeIf { alive(it) }
 
+    /** [current], for a motor key: from now on a cut of this finger counts as a stop, even before [bind]. */
+    @Synchronized
+    fun pressKey(): TouchToken? = current()?.also { onKeys += it.n }
+
+    /** The finger behind a tap right now (a preset fires on its lift); no touch event (TalkBack) = a new one. */
+    @Synchronized
+    fun tapping(): TouchToken = touching ?: TouchToken(NO_POINTER, gesture, ++count)
+
+    /** The screen is done with the last [onTouch] event. */
+    @Synchronized
+    fun onTouchDone() { touching = null }
+
+    /** A stop: every finger that went down until now is spent. */
+    @Synchronized
+    fun stop() { spent = count }
+
+    /** No stop since this finger went down. */
+    @Synchronized
+    fun fresh(t: TouchToken): Boolean = t.n > spent
+
     /** [onMotorKey]: this DOWN landed on a motor key ([KeyAreas]); only matters for a second finger. */
     fun onTouch(action: TouchAction, pointerId: Int, onMotorKey: Boolean = false) {
         val ends: List<Pair<BedCommand, String>> = synchronized(this) {
             val all = holds.keys.toList()
+            var lifted: TouchToken? = null
             val (ended, why) = when (action) {
                 TouchAction.DOWN -> {
+                    if (motorPressed()) spent = count
                     gesture++
                     down.clear()
-                    down[pointerId] = gesture
-                    last = TouchToken(pointerId, gesture)
+                    onKeys.clear()
+                    last = TouchToken(pointerId, gesture, ++count).also { down[pointerId] = it }
                     all to "new-down"
                 }
                 TouchAction.POINTER_DOWN -> {
-                    down[pointerId] = gesture
-                    last = TouchToken(pointerId, gesture)
+                    val third = (down.keys + pointerId).size >= MAX_FINGERS
+                    // A cut spends the fingers before it; a third finger on a motor key is spent too (AC-58).
+                    val cut = motorPressed() && (third || !onMotorKey)
+                    if (cut) spent = if (onMotorKey) count + 1 else count
+                    last = TouchToken(pointerId, gesture, ++count).also { down[pointerId] = it }
                     when {
-                        down.size >= MAX_FINGERS -> all to "third-finger"
+                        third -> all to "third-finger"
                         !onMotorKey -> all to "new-down"
                         else -> emptyList<BedCommand>() to ""
                     }
                 }
                 TouchAction.POINTER_UP -> {
+                    lifted = down[pointerId]
                     down.remove(pointerId)
                     holds.filterValues { it.id == pointerId }.keys.toList() to "up"
                 }
-                TouchAction.UP -> { down.clear(); all to "up" }
-                TouchAction.CANCEL -> { down.clear(); all to "cancel" }
+                TouchAction.UP -> { lifted = down[pointerId]; down.clear(); all to "up" }
+                TouchAction.CANCEL -> { spent = count; down.clear(); all to "cancel" }
                 TouchAction.MOVE, TouchAction.OTHER -> emptyList<BedCommand>() to ""
             }
+            touching = lifted ?: last.takeIf { action == TouchAction.DOWN || action == TouchAction.POINTER_DOWN }
             ended.forEach { holds.remove(it) }
             ended.map { it to why }
         }
@@ -108,10 +141,14 @@ class TouchGuard(private val onEnd: (BedCommand, String) -> Unit) {
         holds.remove(cmd)
     }
 
-    private fun alive(t: TouchToken) = down[t.id] == t.gesture
+    private fun alive(t: TouchToken) = down[t.id] == t && t.n > spent
+
+    /** A motor key is pressed by a finger that is still down and not spent, bound or not. */
+    private fun motorPressed() = holds.isNotEmpty() || down.values.any { it.n in onKeys && it.n > spent }
 
     private companion object {
         const val MAX_HOLDS = 2
         const val MAX_FINGERS = 3
+        const val NO_POINTER = -1
     }
 }
