@@ -28,7 +28,7 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
 - **fast** `checks/fast` (<20 s, offline): spec coverage, file length, core tests (kotlinc + JUnitLite), copy sync.
 - **standard** `checks/standard` (~4.5 min): fast + real & sim APKs, the sim on-device suite (built, not run),
   lint, Robolectric UI tests, permission allowlist, device scripts vs fake adbs.
-- **device-sim** (hub, A06, REQUIRED before any owner hand-off): `device/a06-sim-test.sh` installs `bed-sim.apk`
+- **device-sim** (hub, A06, REQUIRED before owner hand-off): `device/a06-sim-test.sh` installs `bed-sim.apk`
   ("Cama SIMULADO", `dev.santi.bed.sim`, a `FakeBed` inside, never the real bed) + `bed-sim-test.apk` and runs
   `app/src/androidTestSim` on the phone (~12 min; `--class` for pieces), with video, a per-hold evidence table and
   `BedProof` MEASURE lines (worst end → STOP; limit 100 ms, spec 011; [assumption] limits only WARN).
@@ -38,7 +38,7 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
 - **real-bed smoke** (optional, owner-approved): `device/a06-test.sh`, massage keys + light only, short.
 - `checks/publish` also copies `bed-sim.apk`, `bed-sim-test.apk` and the scripts there; refuses unless page = APK version
   (versionName = commit count at build: commit, build, publish).
-- Device fixtures must be REAL captures (`device/test/fixtures/`), never hand-written (spec 005).
+- Device fixtures (`device/test/fixtures/`): REAL captures only (spec 005).
 - Toolchain in `~/.local/opt` (`checks/lib/ensure-*.sh`); JVM tools need the proxy as flags (`checks/lib/gradle.sh`).
 
 ## Gotchas
@@ -52,5 +52,5 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
 - One iteration = one spec `specs/NNN-slug.md` (lane spike | fast | formal) on branch `iter/NNN-slug`.
 - Order: spec + assumptions approved → `test-writer` agent (not for spikes) → implement until `checks/fast`
   is green → `checks/standard` → `verify-app` agent → owner test → adjustments → `checks/review` → `checks/merge`.
-- After every change: `checks/fast` (<30s). The Stop hook blocks finishing while it is red.
+- After every change: `checks/fast`. The Stop hook blocks while it is red.
 - Never edit `docs/RULES.md` or a ✏️ assumption without asking (NEEDS).

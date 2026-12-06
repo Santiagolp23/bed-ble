@@ -140,6 +140,7 @@ FAKE_ABORT=1 FAKE_INSTRUMENT=fail bg verdict_fail abort-fail "AC-73 abort after 
 for kind in fatal anr native; do
   FAKE_ABORT=1 FAKE_CRASH=$kind bg verdict_fail "abort-$kind" "AC-73 abort with a crash in the log ($kind)"
 done
+FAKE_ABORT=1 FAKE_CRASH=empty bg verdict_fail abort-empty "AC-73 abort with an unreadable crash log"
 FAKE_CUT=1 bg verdict_fail cut "AC-73 output cut short"
 collect
 

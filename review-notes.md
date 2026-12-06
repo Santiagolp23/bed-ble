@@ -91,3 +91,14 @@
 - FocusGuard.ensure() and focus_guard wait up to another 2 s for focus after each BACK, on top of the 700 ms pause. AC-67 says to read again after 700 ms, so a stuck window costs about 3×2 s more before the abort. The outcome is the same.
 - The diff range starts at 4b61b90, which also takes in specs 011–014. For those I only checked the code that touches spec 015 (PositionPercent, FakeBed range, FocusGuard, focus-guard.sh, a06-sim-test.sh, fake-adb-sim, sim-smoke.sh).
 - guardFocus() kills the test process with killProcess. Any test that is running when that happens shows as a crash in instrument-raw.txt, and the summary's test counts above the RESULT: ABORTADA line come from that partial output. That matches AC-68, but whoever reads the summary should know where those counts come from.
+
+## 2026-12-06 iter/016-close round 1
+- device/a06-sim-test.sh:114,132: after the suite, an empty or unreadable crash-log.txt counts as 'no crash', so a FOCUS-ABORT run could end as exit 3 without that check. The guard itself treats an unreadable log as a doubt. This needs the log read to fail right after FOCUS-ABORT was read successfully, so it is unlikely.
+- device/a06-sim-test.sh:132-134: a sim-app crash or ANR found in crash-log.txt without a FOCUS-ABORT is only printed. An ANR the app recovers from can still end in RESULT: PASS. AC-73 only covers the abort case.
+- device/a06-sim-test.sh:146: the ABORTADA summary line mentions only the dumpsys in focus-guard/, but the on-phone guard now saves screenshots there too.
+- BedViewModel.kt:280: the comment says the maxima are n=1, but since spec 015 they are the lower of two readings.
+
+## 2026-12-06 iter/016-close, extra read-only pass over specs 013-015 (30df8c8..fe5110b): 0 blocking
+- BedViewModel.press() is queued with post, PARAR/stop jump the queue: a motor key and PARAR touched almost together while the BLE thread is blocked (send retries) could start the key's motor after the PARAR, until that finger lifts. Same ordering since spec 008. Not fixed here.
+- Two races can stop both motors when only one of two fingers lifts (fails safe).
+- A-33 (the box stops a motor as soon as its bit leaves the frame) is only modelled in the simulator.

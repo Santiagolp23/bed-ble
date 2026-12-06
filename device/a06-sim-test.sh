@@ -136,14 +136,15 @@ CRASH=$(focus_crash < "$OUT/crash-log.txt")
 # test had already failed or the app crashed, which stays a FAIL (the runner's cut already made it one).
 ABORT=$(sed -n 's/.*BedProof *: FOCUS-ABORT \(foco robado por .*\)$/\1/p' "$OUT/logcat.txt" | tr -d '\r' | head -1)
 NFAILED=$(sed -n 's/^tests: .* failed: \([0-9]*\) .*/\1/p' "$OUT/summary.txt")
+[[ -n $ABORT && -z $CRASH ]] && ! grep -q '[^[:space:]]' "$OUT/crash-log.txt" && CRASH="crash log unreadable"
 if [[ -n $ABORT && ( -n $CRASH || $NFAILED != 0 ) ]]; then
-  { echo "FAIL: the app failed before the focus guard ended the run ($ABORT)."
+  { echo "FAIL: the app failed, or may have, before the focus guard ended the run ($ABORT).${CRASH:+ $CRASH}"
     sed '/^RESULT: /d' "$OUT/summary.txt"; echo "RESULT: FAIL"; } > "$OUT/summary.tmp" && mv "$OUT/summary.tmp" "$OUT/summary.txt"
   ABORT=""
 fi
 # The reason goes FIRST; the runner's "Process crashed" is the guard ending the process on purpose (hub 0.1.77).
 if [[ -n $ABORT ]]; then
-  { echo "ABORTADA: $ABORT (on-phone focus guard, BACK x3; dumpsys in $OUT/focus-guard/). Not an app failure."
+  { echo "ABORTADA: $ABORT (on-phone focus guard, BACK x3; dumpsys and screenshots in $OUT/focus-guard/). Not an app failure."
     sed -e '/^RESULT: /d' \
         -e 's/^instrumentation crashed or was cut short:$/instrumentation ended by the focus guard on purpose (the runner calls it "Process crashed"):/' \
         "$OUT/summary.txt"

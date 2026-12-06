@@ -277,7 +277,7 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
             val head = PositionPercent.head(positions.head)
             val foot = PositionPercent.foot(positions.foot)
             Log.i(UI_TAG, "pos head=${positions.head} foot=${positions.foot} pct=${head.value}/${foot.value}")
-            // The maxima are n=1 (spec 013 AC-53): a reading above one shows 100 % and is logged.
+            // The maxima are the lower of two readings (spec 015 AC-65): a reading above one shows 100 % and is logged.
             if (head.overMax) Log.i(UI_TAG, "pos-over-max head=${positions.head} max=${PositionPercent.HEAD_MAX}")
             if (foot.overMax) Log.i(UI_TAG, "pos-over-max foot=${positions.foot} max=${PositionPercent.FOOT_MAX}")
             _ui.update { it.copy(positions = positions) }
