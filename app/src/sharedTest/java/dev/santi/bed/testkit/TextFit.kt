@@ -60,3 +60,8 @@ fun cutTexts(provider: SemanticsNodeInteractionsProvider): List<String> = measur
         tall > visible.height + SLACK_PX
     if (cut) layout.layoutInput.text.text else null
 }
+
+/** Labels laid out on more than one line (spec 014, AC-64), measured like [cutTexts]. */
+fun wrappedTexts(provider: SemanticsNodeInteractionsProvider): List<String> = measured(provider).mapNotNull { (_, layout) ->
+    if (layout.lineCount > 1) "${layout.layoutInput.text.text} (${layout.lineCount} lines)" else null
+}

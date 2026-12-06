@@ -10,6 +10,7 @@ import bed.core.Kind
 import dev.santi.bed.MainActivity
 import dev.santi.bed.testkit.cutTexts
 import dev.santi.bed.testkit.splitWords
+import dev.santi.bed.testkit.wrappedTexts
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -71,5 +72,12 @@ class ScreenTest(private val scale: String) {
     fun `AC-35 AC-45 AC-51 no word is split or cut on the phone with the timer at 30 min`() {
         val broken = splitWords(rule).map { "split $it" } + cutTexts(rule).map { "cut $it" }
         assertTrue(broken.isEmpty(), "font $scale: words split or cut: $broken")
+    }
+
+    /** Spec 014: "Gravedad cero" wrapped at font 1.3 on the A06 (hub 0.1.68); a label that does not fit shrinks instead. */
+    @Test
+    fun `AC-64 every label is on one line on the phone`() {
+        val wrapped = wrappedTexts(rule)
+        assertTrue(wrapped.isEmpty(), "font $scale: labels on more than one line: $wrapped")
     }
 }

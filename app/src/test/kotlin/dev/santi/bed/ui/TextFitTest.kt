@@ -18,6 +18,7 @@ import dev.santi.bed.UiState
 import dev.santi.bed.ble.LinkState
 import dev.santi.bed.testkit.cutTexts
 import dev.santi.bed.testkit.splitWords
+import dev.santi.bed.testkit.wrappedTexts
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -127,5 +128,24 @@ class TextFitTest {
         }
         val split = splitWords(rule)
         assertTrue(split.any { "Tempor" in it }, "not reported split: $split")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h728dp-xxhdpi")
+    fun `AC-64 a label wrapped on purpose is reported by wrappedTexts`() {
+        show {
+            Box(Modifier.width(70.dp)) { Text("Gravedad cero", fontSize = 14.sp) }
+        }
+        val wrapped = wrappedTexts(rule)
+        assertTrue(wrapped.any { it.startsWith("Gravedad cero") }, "not reported wrapped: $wrapped")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h728dp-xxhdpi")
+    fun `AC-64 a one-line label is not reported by wrappedTexts`() {
+        show {
+            Box(Modifier.width(300.dp)) { Text("Gravedad cero", fontSize = 14.sp) }
+        }
+        assertEquals(emptyList(), wrappedTexts(rule))
     }
 }
