@@ -86,18 +86,18 @@ class MultiHoldUiTest {
     fun `AC-52 AC-54 screenshots of the percent labels and two held keys`() {
         positions(0, 12)
         rule.shot("013-pos-flat")
-        positions(1974, 1153)
+        positions(1974, 1104)
         rule.shot("013-pos-half")
-        show(UiState(link = LinkState.CONNECTED, positions = BedPositions(3948, 2294), held = setOf(BedCommand.HEAD_UP, BedCommand.FOOT_DOWN)))
+        show(UiState(link = LinkState.CONNECTED, positions = BedPositions(3948, 2195), held = setOf(BedCommand.HEAD_UP, BedCommand.FOOT_DOWN)))
         rule.shot("013-pos-max-two-held")
         assertLabels(100, 100, "max")
     }
 
     @Test
-    fun `AC-52 labels show the percent of the measured range`() {
-        positions(1974, 1153)
+    fun `AC-52 AC-66 labels show the percent of the measured range`() {
+        positions(1974, 1104)
         assertLabels(50, 50, "half-way")
-        positions(3948, 2294)
+        positions(3948, 2195)
         assertLabels(100, 100, "the measured maxima")
     }
 

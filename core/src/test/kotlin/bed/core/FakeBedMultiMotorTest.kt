@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 /**
  * Spec 013 AC-60: FakeBed decodes any `05 02 00 00 00 <bits> 00` frame with only motor bits (0x3f) as a motor
  * frame: each motor whose bit is set moves, both bits of one motor = that motor still, a motor whose bit is absent
- * stops at once. Raw positions use the measured range (head 0..3948, foot 12..2294).
+ * stops at once. Raw positions use the measured range (head 0..3948, foot 12..2195, spec 015 AC-66).
  */
 class FakeBedMultiMotorTest {
     /** Sends [hex] every 300 ms for [ms], like a held pair of keys; time is left at the last frame. */
@@ -119,15 +119,44 @@ class FakeBedMultiMotorTest {
     }
 
     @Test
-    fun `AC-60 fully up reads the measured maxima, head 3948 and foot 2294`() {
+    fun `AC-60 AC-66 fully up reads the measured maxima, head 3948 and foot 2195`() {
         val rig = SimRig()
         rig.hold(BedCommand.BOTH_UP, 30_000)
         rig.send(BedCommand.STOP)
         rig.waitMs(1000)
         assertEquals(100.0, rig.bed.head)
         assertEquals(100.0, rig.bed.foot)
-        assertEquals(BedPositions(3948, 2294), rig.bed.rawPositions)
-        assertEquals(BedPositions(3948, 2294), StatusDecoder.positions(rig.queryRaw()))
+        assertEquals(BedPositions(3948, 2195), rig.bed.rawPositions)
+        assertEquals(BedPositions(3948, 2195), StatusDecoder.positions(rig.queryRaw()))
+        assertEquals(Percent(100, overMax = false), PositionPercent.head(3948))
+        assertEquals(Percent(100, overMax = false), PositionPercent.foot(2195))
+    }
+
+    /** The screen percent (from the raw reply) is the sim position, to the nearest whole percent. */
+    private fun assertPercentIsPosition(rig: SimRig) {
+        val raw = StatusDecoder.positions(rig.queryRaw())!!
+        val head = PositionPercent.head(raw.head)
+        val foot = PositionPercent.foot(raw.foot)
+        // raw is rounded once to bed units (1 unit < 0.05 %), so allow half a percent plus that.
+        assertTrue(kotlin.math.abs(head.value - rig.bed.head) <= 0.55, "head ${rig.bed.head} % -> raw ${raw.head} -> ${head.value} %")
+        assertTrue(kotlin.math.abs(foot.value - rig.bed.foot) <= 0.55, "foot ${rig.bed.foot} % -> raw ${raw.foot} -> ${foot.value} %")
+        assertEquals(false, head.overMax, "head ${raw.head} over the max")
+        assertEquals(false, foot.overMax, "foot ${raw.foot} over the max")
+    }
+
+    @Test
+    fun `AC-66 at every sim position from flat to the top the screen percent equals the sim position`() {
+        val rig = SimRig()
+        assertPercentIsPosition(rig)
+        var steps = 0
+        while (rig.bed.foot < 100.0 || rig.bed.head < 100.0) {
+            rig.hold(BedCommand.BOTH_UP, 600)
+            rig.send(BedCommand.STOP)
+            rig.waitMs(1000)
+            assertPercentIsPosition(rig)
+            assertTrue(++steps < 200, "never reached the top: ${rig.pos()}")
+        }
+        assertEquals(Percent(100, overMax = false), PositionPercent.foot(StatusDecoder.positions(rig.queryRaw())!!.foot))
     }
 
     @Test
@@ -138,7 +167,7 @@ class FakeBedMultiMotorTest {
         rig.waitMs(1000)
         val raw = rig.bed.rawPositions
         val head = rig.bed.head * 3948 / 100
-        val foot = 12 + rig.bed.foot * (2294 - 12) / 100
+        val foot = 12 + rig.bed.foot * (2195 - 12) / 100
         assertTrue(kotlin.math.abs(raw.head - head) <= 1, "head ${rig.bed.head} % -> raw ${raw.head}, want ~$head")
         assertTrue(kotlin.math.abs(raw.foot - foot) <= 1, "foot ${rig.bed.foot} % -> raw ${raw.foot}, want ~$foot")
         assertTrue(raw.head > 1000, "head should be well up after 10 s: $raw")

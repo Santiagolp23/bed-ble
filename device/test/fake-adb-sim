@@ -3,7 +3,15 @@
 Log lines use the exact layout of the REAL A06 capture (fixtures/a06-v0.1.29-logcat.txt): padded tags, CR line
 ends; `logline()` is checked against that file below. The uiautomator dump is the real A06 dump plus the SIMULADO
 label. `am instrument` prints fixtures/instrument-$FAKE_INSTRUMENT.txt (pass|fail).
-FAKE_LOCKED=1: locked phone. FAKE_HOLD_BREAK_MS=n: the simulated app sends STOP n ms into a hold (B1)."""
+FAKE_LOCKED=1: locked phone. FAKE_HOLD_BREAK_MS=n: the simulated app sends STOP n ms into a hold (B1).
+Spec 015 (AC-68), the focus guard's contract:
+  FAKE_FOCUS=a,b,c (app|launcher|searcle|null, default app): `dumpsys window` shows `  mCurrentFocus=<token>` with
+    value a before the first BACK, b after one BACK, ...; the last value sticks. Tokens are the REAL ones from
+    fixtures/a06-v0.1.73-focus-logcat.txt; SearcleTip uses the same layout with the name the hub recorded (A-40).
+  `shell input keyevent K` appends K to $FAKE_DIR/keys.log (KEYCODE_BACK lines advance FAKE_FOCUS).
+  `shell am start ...` succeeds and is appended to $FAKE_DIR/am.log; every `am instrument` too (instrument.log).
+  FAKE_ABORT=1: `am instrument` logs `BedProof FOCUS-ABORT foco robado por SearcleTip` and its output ends like a
+    crashed instrumentation (one passed test, then the runner's crash tail)."""
 import os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -20,6 +28,35 @@ def logline(t, tag, msg, pid=19970, tid=20005):
 real = next(l for l in open(os.path.join(FX, "a06-v0.1.29-logcat.txt"), newline="") if " I BedUi   : " in l)
 m = re.match(r"^\s*(\d+\.\d{3}) (\d+) (\d+) I BedUi   : (.*)\r\n$", real)
 assert m and logline(float(m.group(1)), "BedUi", m.group(4), int(m.group(2)), int(m.group(3))) == real, "log layout drifted from the real capture"
+
+
+FOCUS_LINES = open(os.path.join(FX, "a06-v0.1.73-focus-logcat.txt"), encoding="utf-8").read()
+TOKENS = sorted(set(re.findall(r"Window\{[0-9a-f]+ u0 [^}]+\}", FOCUS_LINES)))
+FOCUS = {
+    "app": next(t for t in TOKENS if " u0 dev.santi.bed.sim/" in t),
+    "launcher": next(t for t in TOKENS if " u0 com.sec.android.app.launcher/" in t),
+    "searcle": "Window{5d3a9c1 u0 SearcleTip}",
+    "null": "null",
+}
+KEYS = os.path.join(D, "keys.log")
+
+
+def focus():
+    seq = os.environ.get("FAKE_FOCUS", "app").split(",")
+    backs = sum(1 for l in open(KEYS) if l.strip() == "KEYCODE_BACK") if os.path.exists(KEYS) else 0
+    return FOCUS[seq[min(backs, len(seq) - 1)]]
+
+
+def note(name, line):
+    with open(os.path.join(D, name), "a") as f:
+        f.write(line + "\n")
+
+
+def crashed_instrument():
+    """The first passed test of the real passing output, then the runner's crash tail (not a real capture)."""
+    raw = open(os.path.join(FX, "instrument-pass.txt")).read()
+    cut = raw.index("INSTRUMENTATION_STATUS_CODE: 0\n") + len("INSTRUMENTATION_STATUS_CODE: 0\n")
+    return raw[:cut] + "INSTRUMENTATION_RESULT: shortMsg=Process crashed.\nINSTRUMENTATION_CODE: 0\n"
 
 
 def append(lines):
@@ -56,6 +93,7 @@ elif a[:2] == ["exec-out", "cat"]:
 elif a[:1] == ["pull"]:
     open(a[2], "w").write("mp4")
 elif cmd.startswith("dumpsys window"):
+    print(f"  mCurrentFocus={focus()}\r")
     print(f"    isKeyguardShowing={'true' if os.environ.get('FAKE_LOCKED') else 'false'}\r")
 elif cmd.startswith("dumpsys package"):
     print("    versionName=0.1.40-sim\r")
@@ -75,9 +113,20 @@ elif cmd.startswith("ls /sdcard"):
     print("Download\r\nbed-sim-1.mp4\r")
 elif cmd.startswith("screenrecord"):
     time.sleep(2)
+elif cmd.startswith("input keyevent"):
+    note("keys.log", a[-1])
+elif cmd.startswith("am start"):
+    note("am.log", cmd)
+    print("Starting: Intent { act=android.intent.action.MAIN cmp=dev.santi.bed.sim/dev.santi.bed.MainActivity }\r")
 elif cmd.startswith("am instrument"):
+    note("instrument.log", cmd)
     append([logline(1796186100.123, "BedProof", "MEASURE release->STOP n=24 worst=9 median=4 frames_after=0 limit=100")])
-    sys.stdout.write(open(os.path.join(FX, f"instrument-{os.environ.get('FAKE_INSTRUMENT', 'pass')}.txt")).read().replace("\n", "\r\n"))
+    if os.environ.get("FAKE_ABORT"):
+        append([logline(1796186101.456, "BedProof", "FOCUS-ABORT foco robado por SearcleTip")])
+        out = crashed_instrument()
+    else:
+        out = open(os.path.join(FX, f"instrument-{os.environ.get('FAKE_INSTRUMENT', 'pass')}.txt")).read()
+    sys.stdout.write(out.replace("\n", "\r\n"))
 elif cmd.startswith("input swipe"):
     ms = int(a[7])  # shell input swipe x y x y ms
     brk = int(os.environ.get("FAKE_HOLD_BREAK_MS", "0"))

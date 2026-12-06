@@ -38,4 +38,31 @@ if grep -q 'window_animation_scale 0' "$T/pass/settings.log" && grep -q 'window_
   echo "  ok   animations off during the run, restored after"; else echo "  FAIL animation settings: $(cat "$T/pass/settings.log")"; FAILED=1; fi
 [[ ! -e $T/pass/FOLLOWED_LOGCAT ]] && echo "  ok   no background adb logcat left running" || { echo "  FAIL a06-sim-test.sh started a follow-mode logcat"; FAILED=1; }
 grep -q 'font_scale' "$T/pass/settings.log" && echo "  ok   font size restored at the end" || { echo "  FAIL font_scale not restored"; FAILED=1; }
+# Spec 015 AC-68: the focus guard before the suite (device/lib/focus-guard.sh) and the abort report.
+# Fake contract (device/test/fake-adb-sim): FAKE_FOCUS = the focus before BACK 0, 1, 2... (last sticks); BACKs and
+# other keyevents in keys.log, `am start` in am.log, `am instrument` in instrument.log; FAKE_ABORT=1 = the device
+# suite logged FOCUS-ABORT and the instrumentation crashed. Exit 3 = aborted by the tool.
+backs() { cat "$T/$1/keys.log" 2>/dev/null | grep -c '^KEYCODE_BACK$'; }
+yes_() { if eval "$2"; then echo "  ok   $1"; else echo "  FAIL $1"; tail -12 "$T/$3.out"; FAILED=1; fi; }
+check "AC-68 focus on the app: the suite runs and passes" "$(FAKE_FOCUS=app sim fapp)" 0 fapp
+yes_ "AC-68 focus on the app: no BACK sent" '[[ $(backs fapp) == 0 ]]' fapp
+yes_ "AC-68 the script opens the sim app before the guard" 'grep -q "dev.santi.bed.sim" "$T/fapp/am.log" 2>/dev/null' fapp
+yes_ "AC-68 focus on the app: no focus-guard dump" '[[ -z $(find "$T/fapp/out" -name "focus-guard-*.txt") ]]' fapp
+check "AC-68 SearcleTip once: one BACK then the suite passes" "$(FAKE_FOCUS=searcle,app sim fonce)" 0 fonce
+yes_ "AC-68 SearcleTip once: exactly one KEYCODE_BACK" '[[ $(backs fonce) == 1 ]]' fonce
+yes_ "AC-68 SearcleTip once: focus-guard-1.txt in the run folder holds the dumpsys" \
+  'grep -q "mCurrentFocus=Window{5d3a9c1 u0 SearcleTip}" "$T"/fonce/out/0.1.40-sim/*/focus-guard-1.txt 2>/dev/null' fonce
+yes_ "AC-68 SearcleTip once: the suite ran" '[[ -s $T/fonce/instrument.log ]]' fonce
+check "AC-68 SearcleTip sticks: aborted with exit 3" "$(FAKE_FOCUS=searcle sim fstuck)" 3 fstuck
+yes_ "AC-68 SearcleTip sticks: prints ABORTADA foco robado por SearcleTip" \
+  'grep -q "ABORTADA: foco robado por SearcleTip" "$T/fstuck.out"' fstuck
+yes_ "AC-68 SearcleTip sticks: exactly 3 BACKs" '[[ $(backs fstuck) == 3 ]]' fstuck
+yes_ "AC-68 SearcleTip sticks: no am instrument run" '[[ ! -e $T/fstuck/instrument.log ]]' fstuck
+yes_ "AC-68 SearcleTip sticks: focus-guard-1..3.txt saved" \
+  '(for n in 1 2 3; do grep -q SearcleTip "$T"/fstuck/out/0.1.40-sim/*/focus-guard-$n.txt 2>/dev/null || exit 1; done)' fstuck
+check "AC-68 FOCUS-ABORT in the device logcat: exit 3" "$(FAKE_ABORT=1 sim fabort)" 3 fabort
+yes_ "AC-68 FOCUS-ABORT: summary.txt ends with RESULT: ABORTADA foco robado por SearcleTip" \
+  '[[ $(tail -1 "$T"/fabort/out/0.1.40-sim/*/summary.txt 2>/dev/null) == "RESULT: ABORTADA foco robado por SearcleTip" ]]' fabort
+yes_ "AC-68 FOCUS-ABORT: summary.txt has no RESULT: PASS or FAIL" \
+  '! grep -qE "^RESULT: (PASS|FAIL)" "$T"/fabort/out/0.1.40-sim/*/summary.txt 2>/dev/null' fabort
 exit $FAILED
