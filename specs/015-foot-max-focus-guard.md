@@ -41,7 +41,10 @@
 
 ### AC-67: On-device focus guard before each test
 - `dev.santi.bed.testkit.FocusGuard.ensure()` runs in `SimRule.connected()` (every device test that opens the app),
-  before the window-focus wait. It reads `dumpsys window` → `mCurrentFocus`.
+  before the window-focus wait. It reads `dumpsys window` → `mCurrentFocus` of the display named by
+  `mTopFocusedDisplayId` (else display 0; a dump without `Display:` headers: the first `mCurrentFocus`). Hub 0.1.77:
+  the scrcpy mirror adds display 11 (focus null) listed before display 0; reading the first line saw `null` and
+  pressed BACK on the app. Fixtures: the real A06 dumps `device/test/fixtures/a06-v0.1.77-dumpsys-window-*.txt`.
 - Focus on a window whose name starts with `dev.santi.bed` → returns `Ok`, no BACK.
 - Otherwise (another window, or `null`) it first waits up to 2 s for the app to take focus by itself (A-39); then
   it saves that dumpsys as proof, logs `BedProof FOCUS-GUARD try=<n> focus=<window>`, presses BACK, waits 700 ms and
@@ -54,7 +57,9 @@
 - `a06-sim-test.sh` opens the sim app and runs the same guard over adb (`device/lib/focus-guard.sh`) before
   `am instrument`: each non-app focus saves `focus-guard-<n>.txt` (the dumpsys) in the run folder and sends
   `KEYCODE_BACK`; at most 3. Still stolen → prints `ABORTADA: foco robado por <window>`, runs no test, exit 3.
-- After the suite, a `FOCUS-ABORT` line in the logcat → summary.txt ends with
+  Same display rule as AC-67 (`focus_name`); the fake adb serves the real two-display dump by default.
+- After the suite, a `FOCUS-ABORT` line in the logcat → summary.txt starts with `ABORTADA: <reason> … Not an app
+  failure.`, labels the runner's `Process crashed` as the guard's designed cut, and ends with
   `RESULT: ABORTADA foco robado por <window>`, exit 3; the device's saved dumpsys files are pulled into the run folder.
 - Exit codes: 0 PASS, 1 FAIL, 2 refused, 3 aborted by the tool (not an app result).
 - Tested with `device/test/fake-adb-sim` (`FAKE_FOCUS`: the focus before each BACK) in `device/test/sim-smoke.sh`.
@@ -92,7 +97,9 @@
   on the app while it is still coming up (a BACK on the app would close it). 700 ms after each BACK.
 - ✅ A-40: `dumpsys window` on the A06 prints `mCurrentFocus=Window{<hash> u0 <name>}` (AOSP format). The window
   tokens in the fixture are copied from the real A06 logcat (`Window{8215e34 u0 dev.santi.bed.sim/...}`); a full
-  real `dumpsys window` with SearcleTip focused was not captured (hub: one command, see section 8).
+  real `dumpsys window` with SearcleTip focused was not captured (hub: one command, see section 8). Hub 0.1.77
+  captured two full dumps (app focused; Circle to Search focused), both with the scrcpy display: format confirmed,
+  one `mCurrentFocus` per display.
 - ✅ A-41: a reading above the max shows 100 % and is logged (spec 013 AC-53), so the head reading 3978 shows 100 %.
 
 ## 8. Owner test

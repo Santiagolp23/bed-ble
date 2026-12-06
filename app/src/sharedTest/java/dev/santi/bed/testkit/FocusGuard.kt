@@ -56,10 +56,29 @@ class FocusGuard(
         private const val POLL_MS = 100L
         private val TOKEN = Regex("""^Window\{[0-9a-f]+ u\d+ (.+)\}$""")
 
-        /** The focused window's name from `dumpsys window` (`mCurrentFocus=Window{<hash> u0 <name>}`), or null. */
+        private val DISPLAY = Regex("""^Display: mDisplayId=(\d+)""")
+        private val TOP_DISPLAY = Regex("""^mTopFocusedDisplayId=(-?\d+)""")
+
+        /**
+         * The focused window's name from `dumpsys window` (`mCurrentFocus=Window{<hash> u0 <name>}`), or null.
+         * Each display has its own `mCurrentFocus`; the scrcpy mirror adds a virtual display (id 11 on the A06, focus
+         * null) listed BEFORE display 0 (hub 0.1.77). So read the display named by `mTopFocusedDisplayId`, else
+         * display 0, else (a dump without `Display:` headers) the first `mCurrentFocus` line.
+         */
         fun focus(dump: String): String? {
-            val raw = dump.lineSequence().map { it.trim() }.firstOrNull { it.startsWith("mCurrentFocus=") }
-                ?.removePrefix("mCurrentFocus=")?.trim() ?: return null
+            var display: Int? = null
+            var top: Int? = null
+            var first: String? = null
+            val byDisplay = mutableMapOf<Int, String>()
+            for (line in dump.lineSequence().map { it.trim() }) {
+                DISPLAY.find(line)?.let { display = it.groupValues[1].toInt() }
+                TOP_DISPLAY.find(line)?.let { top = it.groupValues[1].toInt() }
+                if (!line.startsWith("mCurrentFocus=")) continue
+                val value = line.removePrefix("mCurrentFocus=").trim()
+                if (first == null) first = value
+                display?.let { byDisplay.putIfAbsent(it, value) }
+            }
+            val raw = top?.let { byDisplay[it] } ?: byDisplay[0] ?: first ?: return null
             if (raw.isEmpty() || raw == "null") return null
             return TOKEN.find(raw)?.groupValues?.get(1) ?: raw
         }

@@ -65,4 +65,24 @@ yes_ "AC-68 FOCUS-ABORT: summary.txt ends with RESULT: ABORTADA foco robado por 
   '[[ $(tail -1 "$T"/fabort/out/0.1.40-sim/*/summary.txt 2>/dev/null) == "RESULT: ABORTADA foco robado por SearcleTip" ]]' fabort
 yes_ "AC-68 FOCUS-ABORT: summary.txt has no RESULT: PASS or FAIL" \
   '! grep -qE "^RESULT: (PASS|FAIL)" "$T"/fabort/out/0.1.40-sim/*/summary.txt 2>/dev/null' fabort
+# Hub 0.1.77: the scrcpy mirror adds display 11 (focus null) BEFORE display 0. The fake serves the REAL two-display
+# dump by default (all cases above); these pin the parser and the other layouts.
+source device/lib/focus-guard.sh
+FX=device/test/fixtures
+yes_ "AC-68 focus_name on the real dump (scrcpy first) reads display 0: the sim app" \
+  '[[ $(focus_name < $FX/a06-v0.1.77-dumpsys-window-app.txt) == dev.santi.bed.sim/dev.santi.bed.MainActivity ]]' fapp
+yes_ "AC-68 focus_name on the real Circle to Search dump" \
+  '[[ $(focus_name < $FX/a06-v0.1.77-dumpsys-window-circle.txt) == com.google.android.googlequicksearchbox/* ]]' fapp
+yes_ "AC-68 focus_name: mTopFocusedDisplayId=11 reads display 11 (null)" \
+  '[[ -z $(sed s/mTopFocusedDisplayId=0/mTopFocusedDisplayId=11/ $FX/a06-v0.1.77-dumpsys-window-app.txt | focus_name) ]]' fapp
+check "AC-68 Circle to Search once: one BACK then the suite passes" "$(FAKE_FOCUS=circle,app sim fcircle)" 0 fcircle
+yes_ "AC-68 Circle to Search once: exactly one KEYCODE_BACK" '[[ $(backs fcircle) == 1 ]]' fcircle
+check "AC-68 single display, app focused: passes" "$(FAKE_DISPLAYS=single FAKE_FOCUS=app sim fsingle)" 0 fsingle
+yes_ "AC-68 single display, app focused: no BACK" '[[ $(backs fsingle) == 0 ]]' fsingle
+check "AC-68 single display, SearcleTip once: passes" "$(FAKE_DISPLAYS=single FAKE_FOCUS=searcle,app sim fsingle2)" 0 fsingle2
+yes_ "AC-68 single display, SearcleTip once: one BACK" '[[ $(backs fsingle2) == 1 ]]' fsingle2
+yes_ "AC-68 FOCUS-ABORT: summary.txt STARTS with the ABORTADA reason" \
+  '[[ $(head -1 "$T"/fabort/out/0.1.40-sim/*/summary.txt 2>/dev/null) == "ABORTADA: foco robado por SearcleTip"* ]]' fabort
+yes_ "AC-68 FOCUS-ABORT: the runner crash is labelled as the guard, not a crash" \
+  'grep -q "ended by the focus guard on purpose" "$T"/fabort/out/0.1.40-sim/*/summary.txt && ! grep -q "crashed or was cut short" "$T"/fabort/out/0.1.40-sim/*/summary.txt' fabort
 exit $FAILED

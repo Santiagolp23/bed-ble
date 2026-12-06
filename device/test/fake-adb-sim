@@ -5,9 +5,12 @@ ends; `logline()` is checked against that file below. The uiautomator dump is th
 label. `am instrument` prints fixtures/instrument-$FAKE_INSTRUMENT.txt (pass|fail).
 FAKE_LOCKED=1: locked phone. FAKE_HOLD_BREAK_MS=n: the simulated app sends STOP n ms into a hold (B1).
 Spec 015 (AC-68), the focus guard's contract:
-  FAKE_FOCUS=a,b,c (app|launcher|searcle|null, default app): `dumpsys window` shows `  mCurrentFocus=<token>` with
-    value a before the first BACK, b after one BACK, ...; the last value sticks. Tokens are the REAL ones from
-    fixtures/a06-v0.1.73-focus-logcat.txt; SearcleTip uses the same layout with the name the hub recorded (A-40).
+  FAKE_FOCUS=a,b,c (app|launcher|searcle|circle|null, default app): the focus of display 0 before the first BACK,
+    after one BACK, ...; the last value sticks. `dumpsys window` is the REAL A06 dump with the scrcpy mirror open
+    (fixtures/a06-v0.1.77-dumpsys-window-app.txt: display 11 first with focus null, then display 0), with display
+    0's mCurrentFocus set to the token; `circle` is the real Circle to Search dump (…-circle.txt) verbatim.
+    Tokens: app/launcher from fixtures/a06-v0.1.73-focus-logcat.txt; SearcleTip uses the same layout with the name
+    the hub recorded (A-40). FAKE_DISPLAYS=single: the old one-display reply (`  mCurrentFocus=<token>` only).
   `shell input keyevent K` appends K to $FAKE_DIR/keys.log (KEYCODE_BACK lines advance FAKE_FOCUS).
   `shell am start ...` succeeds and is appended to $FAKE_DIR/am.log; every `am instrument` too (instrument.log).
   FAKE_ABORT=1: `am instrument` logs `BedProof FOCUS-ABORT foco robado por SearcleTip` and its output ends like a
@@ -38,13 +41,35 @@ FOCUS = {
     "searcle": "Window{5d3a9c1 u0 SearcleTip}",
     "null": "null",
 }
+DUMP_APP = open(os.path.join(FX, "a06-v0.1.77-dumpsys-window-app.txt"), encoding="utf-8").read()
+DUMP_CIRCLE = open(os.path.join(FX, "a06-v0.1.77-dumpsys-window-circle.txt"), encoding="utf-8").read()
+FOCUS["circle"] = re.search(r"^  mCurrentFocus=(Window\{[^}]+\})$", DUMP_CIRCLE.split("Display: mDisplayId=0")[1], re.M).group(1)
 KEYS = os.path.join(D, "keys.log")
 
 
-def focus():
+def focus_key():
     seq = os.environ.get("FAKE_FOCUS", "app").split(",")
     backs = sum(1 for l in open(KEYS) if l.strip() == "KEYCODE_BACK") if os.path.exists(KEYS) else 0
-    return FOCUS[seq[min(backs, len(seq) - 1)]]
+    return seq[min(backs, len(seq) - 1)]
+
+
+def focus():
+    return FOCUS[focus_key()]
+
+
+def dumpsys_window():
+    """The real two-display dump (scrcpy display 11 first, focus null) with display 0's focus set; CR line ends."""
+    locked = "true" if os.environ.get("FAKE_LOCKED") else "false"
+    if os.environ.get("FAKE_DISPLAYS") == "single":
+        return f"  mCurrentFocus={focus()}\r\n    isKeyguardShowing={locked}\r\n"
+    if focus_key() == "circle":
+        text = DUMP_CIRCLE
+    else:
+        head, tail = DUMP_APP.split("Display: mDisplayId=0", 1)
+        tail = re.sub(r"^  mCurrentFocus=.*$", lambda _: f"  mCurrentFocus={focus()}", tail, count=1, flags=re.M)
+        text = head + "Display: mDisplayId=0" + tail
+    text = text.replace("isKeyguardShowing=false", f"isKeyguardShowing={locked}")
+    return text.replace("\n", "\r\n")
 
 
 def note(name, line):
@@ -93,8 +118,7 @@ elif a[:2] == ["exec-out", "cat"]:
 elif a[:1] == ["pull"]:
     open(a[2], "w").write("mp4")
 elif cmd.startswith("dumpsys window"):
-    print(f"  mCurrentFocus={focus()}\r")
-    print(f"    isKeyguardShowing={'true' if os.environ.get('FAKE_LOCKED') else 'false'}\r")
+    sys.stdout.write(dumpsys_window())
 elif cmd.startswith("dumpsys package"):
     print("    versionName=0.1.40-sim\r")
 elif cmd.startswith("pm path"):

@@ -4,6 +4,7 @@
 source "$(dirname "$0")/lib/common.sh"
 step "spec (AC/INV/R-n tested, assumptions marked)" "$ROOT/checks/lib/spec-coverage.sh"
 step "file length (<=${MAX_LINES:-400} lines)" "$ROOT/checks/lib/file-length.sh"
+step "no '| grep -q' under pipefail" "$ROOT/checks/lib/no-pipe-grep-q.sh"
 if [[ $STACK == *ts* ]]; then
   step "lint (biome)"   biome check --error-on-warnings .
   step "types (tsc)"    tsc --noEmit -p .

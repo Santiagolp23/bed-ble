@@ -11,6 +11,6 @@ PERMS=$("$AAPT2" dump permissions "$APK" | sed -n "s/^uses-permission: name='\([
 echo "$PERMS" | sed 's/^/  /'
 BAD=$(echo "$PERMS" | grep -vE "$ALLOWED")
 [[ -z $BAD ]] || { echo "unexpected permissions: $BAD"; exit 1; }
-"$AAPT2" dump permissions "$APK" | grep -q "BLUETOOTH_SCAN.*neverForLocation\|usesPermissionFlags" || \
-  "$AAPT2" dump xmltree "$APK" --file AndroidManifest.xml | grep -q 'usesPermissionFlags' || { echo "BLUETOOTH_SCAN lost neverForLocation"; exit 1; }
+"$AAPT2" dump permissions "$APK" | grep "BLUETOOTH_SCAN.*neverForLocation\|usesPermissionFlags" >/dev/null || \
+  "$AAPT2" dump xmltree "$APK" --file AndroidManifest.xml | grep 'usesPermissionFlags' >/dev/null || { echo "BLUETOOTH_SCAN lost neverForLocation"; exit 1; }
 done

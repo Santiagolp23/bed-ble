@@ -207,4 +207,64 @@ class FocusGuardTest {
         assertTrue(!FocusGuard.isApp(name(LAUNCHER)))
         assertTrue(!FocusGuard.isApp(null))
     }
+
+    // Hub 0.1.77: REAL full `dumpsys window` captures from the A06 with the scrcpy mirror open. Display 11 (scrcpy,
+    // focus null) is listed before display 0 (the real focus); mTopFocusedDisplayId=0.
+    private val dumpApp by lazy { fixture("device/test/fixtures/a06-v0.1.77-dumpsys-window-app.txt").readText() }
+    private val dumpCircle by lazy { fixture("device/test/fixtures/a06-v0.1.77-dumpsys-window-circle.txt").readText() }
+    private val circle = "com.google.android.googlequicksearchbox/com.google.android.apps.lens.ContextualSearchEntrypoint"
+
+    /** A guard over raw dumps: [dumpFor] gives the reply for the number of BACKs so far. */
+    private fun ensureRaw(p: Phone, dumpFor: (backs: Int) -> String): FocusResult = FocusGuard(
+        dumpsys = { p.reads += p.t; if (p.reads.size > 10_000) fail("never gives up"); dumpFor(p.backs) },
+        back = { p.backTimes += p.t; p.readsBeforeBack += p.reads.size },
+        save = { attempt, dump -> p.saved += attempt to dump },
+        log = { p.logs += it },
+        sleep = { ms -> p.t += ms },
+        now = { p.t },
+    ).ensure()
+
+    @Test
+    fun `AC-67 real A06 dump with the scrcpy display first reads display 0 the app`() {
+        assertTrue(dumpApp.indexOf("Display: mDisplayId=11") < dumpApp.indexOf("Display: mDisplayId=0"), "fixture order")
+        assertEquals("dev.santi.bed.sim/dev.santi.bed.MainActivity", FocusGuard.focus(dumpApp))
+    }
+
+    @Test
+    fun `AC-67 real A06 dump with Circle to Search reads its window`() {
+        assertEquals(circle, FocusGuard.focus(dumpCircle))
+    }
+
+    @Test
+    fun `AC-67 mTopFocusedDisplayId picks the display and display 0 is the fallback`() {
+        val top11 = dumpApp.replace("mTopFocusedDisplayId=0", "mTopFocusedDisplayId=11")
+        assertNull(FocusGuard.focus(top11), "top display 11 has focus null")
+        val noTop = dumpApp.lines().filterNot { "mTopFocusedDisplayId=" in it }.joinToString("\n")
+        assertEquals("dev.santi.bed.sim/dev.santi.bed.MainActivity", FocusGuard.focus(noTop))
+        val crlf = dumpApp.replace("\n", "\r\n")
+        assertEquals("dev.santi.bed.sim/dev.santi.bed.MainActivity", FocusGuard.focus(crlf))
+    }
+
+    @Test
+    fun `AC-67 app focused with the scrcpy display open gives Ok 0 and no BACK`() {
+        val p = Phone { _, _ -> SIM }
+        assertOk(ensureRaw(p) { dumpApp }, 0)
+        assertEquals(0, p.backs)
+        assertTrue(p.saved.isEmpty() && p.logs.isEmpty(), "saved ${p.saved.size}, logs ${p.logs}")
+    }
+
+    @Test
+    fun `AC-67 Circle to Search focused gets exactly one BACK then Ok`() {
+        val p = Phone { _, _ -> SIM }
+        assertOk(ensureRaw(p) { backs -> if (backs == 0) dumpCircle else dumpApp }, 1)
+        assertEquals(1, p.backs)
+        assertTrue(p.logs.any { "FOCUS-GUARD try=1 focus=$circle" in it }, "logs: ${p.logs}")
+    }
+
+    @Test
+    fun `AC-67 single display dump still works`() {
+        val p = Phone { _, backs -> if (backs == 0) SEARCLE else SIM }
+        assertOk(ensure(p), 1)
+        assertEquals("dev.santi.bed.sim/dev.santi.bed.MainActivity", FocusGuard.focus(dumpsys(SIM)))
+    }
 }

@@ -45,7 +45,7 @@ source "$here/lib/focus-guard.sh"
 [[ "$(adb get-state 2>/dev/null | tr -d '\r')" == device ]] || { echo "REFUSED: no phone on adb"; exit 2; }
 for f in "$APK" "$TEST_APK"; do [[ -f $f ]] || { echo "REFUSED: missing $f"; exit 2; }; done
 sh_ input keyevent KEYCODE_WAKEUP >/dev/null; sleep 1
-if sh_ dumpsys window | grep -q 'isKeyguardShowing=true'; then
+if sh_ dumpsys window | grep 'isKeyguardShowing=true' >/dev/null; then
   echo "REFUSED: the phone is locked. Unlock the A06 (PIN) and run again; nothing was changed."; exit 2
 fi
 
@@ -120,8 +120,13 @@ for f in $(sh_ ls /sdcard/ | grep '^bed-sim-[0-9]*\.mp4$'); do adb pull "/sdcard
 } > "$OUT/summary.txt"
 # Spec 015 AC-68: the on-device guard ended the run; the counts above are not an app result.
 ABORT=$(sed -n 's/.*BedProof *: FOCUS-ABORT \(foco robado por .*\)$/\1/p' "$OUT/logcat.txt" | tr -d '\r' | head -1)
+# The reason goes FIRST; the runner's "Process crashed" is the guard ending the process on purpose (hub 0.1.77).
 if [[ -n $ABORT ]]; then
-  sed -i '/^RESULT: /d' "$OUT/summary.txt"; echo "RESULT: ABORTADA $ABORT" >> "$OUT/summary.txt"
+  { echo "ABORTADA: $ABORT (on-phone focus guard, BACK x3; dumpsys in $OUT/focus-guard/). Not an app failure."
+    sed -e '/^RESULT: /d' \
+        -e 's/^instrumentation crashed or was cut short:$/instrumentation ended by the focus guard on purpose (the runner calls it "Process crashed"):/' \
+        "$OUT/summary.txt"
+    echo "RESULT: ABORTADA $ABORT"; } > "$OUT/summary.tmp" && mv "$OUT/summary.tmp" "$OUT/summary.txt"
 fi
 cat "$OUT/summary.txt"
 [[ -n $ABORT ]] && exit 3

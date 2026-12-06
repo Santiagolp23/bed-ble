@@ -44,7 +44,7 @@ ok() { echo "  ✓ $1"; }
 [[ -f "$APK" ]] || { echo "REFUSED: APK not found: $APK"; exit 2; }
 sh_ input keyevent KEYCODE_WAKEUP >/dev/null
 sleep 1
-if sh_ dumpsys window | grep -q 'isKeyguardShowing=true'; then
+if sh_ dumpsys window | grep 'isKeyguardShowing=true' >/dev/null; then
   echo "REFUSED: the phone is locked. Unlock the A06 (PIN) and run again; nothing was changed."
   exit 2
 fi
