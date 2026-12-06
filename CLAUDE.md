@@ -49,7 +49,7 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified). Background
 - UI tests: Robolectric (`app/src/test`) → `proof/screenshots/*.png`; no emulator.
 
 ## Verification (read VERIFY.md)
-- One iteration = one spec `specs/NNN-slug.md` (lane spike | fast | formal) on branch `iter/NNN-slug`.
+- One spec `specs/NNN-slug.md` (lane spike | fast | formal) on branch `iter/NNN-slug`.
 - Order: spec + assumptions approved → `test-writer` agent (not for spikes) → implement until `checks/fast`
   is green → `checks/standard` → `verify-app` agent → owner test → adjustments → `checks/review` → `checks/merge`.
 - After every change: `checks/fast`. The Stop hook blocks while it is red.
