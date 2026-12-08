@@ -142,7 +142,8 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
             poller.afterMassageCommand()
         },
         elapsed = SystemClock::elapsedRealtime, // counts phone sleep, unlike the scheduler's uptime
-        onNotArrived = { v -> _ui.update { it.copy(pararNotArrived = v) } },
+        // message: an older "Se detuvo todo" must not come back once this one goes
+        onNotArrived = { v -> _ui.update { it.copy(pararNotArrived = v, message = null) } },
         log = { Log.i(UI_TAG, it) },
     )
 

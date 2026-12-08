@@ -119,3 +119,8 @@
 
 ## 2026-12-07 iter/018-test-gaps round 3
 - Prior blocker AC-87 (tests/controls.sh) is fixed: the missing 'd' is restored, so the core and app paths really are removed from the list. The new sed wrapper also fails the run when an in-place edit errors or changes nothing. Checked by reading only, not run.
+
+## 2026-12-08 iter/019-parar-arrives round 1
+- PararDelivery.attempt: when STOP and all-massage-off are accepted in the last ~105 ms, the closing STOP is scheduled at deadline-1 ms. A handler running 1 ms late lets it expire, so the screen shows "PARAR no llegó" although the two frames that matter were accepted (AC-91 edge; errs on the safe side).
+- sim SimLink.setForeground(true) reconnects after 300 ms even during a longer dropLink/drop_ms fault, so pressing Home and coming back in hub test C1 ends the simulated drop early (simulator only).
+- BedScreen hides msg_send_failed while pararNotArrived but does not clear it, so an old "No se pudo enviar la orden. Se detuvo todo." can reappear once PARAR arrives.
