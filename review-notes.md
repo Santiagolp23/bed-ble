@@ -124,3 +124,6 @@
 - PararDelivery.attempt: when STOP and all-massage-off are accepted in the last ~105 ms, the closing STOP is scheduled at deadline-1 ms. A handler running 1 ms late lets it expire, so the screen shows "PARAR no llegó" although the two frames that matter were accepted (AC-91 edge; errs on the safe side).
 - sim SimLink.setForeground(true) reconnects after 300 ms even during a longer dropLink/drop_ms fault, so pressing Home and coming back in hub test C1 ends the simulated drop early (simulator only).
 - BedScreen hides msg_send_failed while pararNotArrived but does not clear it, so an old "No se pudo enviar la orden. Se detuvo todo." can reappear once PARAR arrives.
+
+## 2026-12-08 iter/019-parar-arrives round 3
+- tests/controls.sh:133: fixture number changed from 019 to 899 because the real specs/019-parar-arrives.md now collides with the generated specs/019-x.md; the assertion (red, "in the fast lane") is unchanged and the test is not weakened.
