@@ -116,3 +116,6 @@
 - checks/lib/test-guard.py: checks/ is excluded, so a small edit to checks/lib/core-tests.sh that skips tests is not seen as test configuration and needs no review in the fast lane if under 150 lines.
 - proof/target.md Control paths: core/build.gradle.kts and app/build.gradle.kts are not listed, so source sets or dependencies of the control code can change without a physical spec.
 - checks/mutation: an interrupted curl leaves a partial jar, and later runs fail the checksum until it is deleted by hand.
+
+## 2026-12-07 iter/018-test-gaps round 3
+- Prior blocker AC-87 (tests/controls.sh) is fixed: the missing 'd' is restored, so the core and app paths really are removed from the list. The new sed wrapper also fails the run when an in-place edit errors or changes nothing. Checked by reading only, not run.
