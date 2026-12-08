@@ -3,6 +3,7 @@
 # The Stop hook runs this; Claude cannot finish while it is red.
 source "$(dirname "$0")/lib/common.sh"
 step "spec (AC/INV/R-n tested, assumptions marked)" "$ROOT/checks/lib/spec-coverage.sh"
+step "control of the bed changed -> signed physical spec" python3 -I "$ROOT/checks/lib/control-lane.py"
 step "file length (<=${MAX_LINES:-400} lines)" "$ROOT/checks/lib/file-length.sh"
 step "no '| grep -q' under pipefail" "$ROOT/checks/lib/no-pipe-grep-q.sh"
 if [[ $STACK == *ts* ]]; then

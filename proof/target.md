@@ -24,3 +24,13 @@ keys and light, short). Hub tests use the sim flavor ("Cama SIMULADO", `dev.sant
 
 ## Overrides of the profile (only with [measured: n, how, where])
 - none yet
+
+## Control paths
+<!-- Read by checks/lib/control-lane.py (a step of checks/fast; spec 018). Changing code under one of these, or this file, needs a spec in the
+physical lane with its hazards signed by the owner. Tests and texts (*.md, Android res/) under them do not count. One "- `path`" per line;
+a folder ends in "/". Whole folders, so a new file is covered from its first day. -->
+- `core/src/` : motors, STOP, presets, massage, write retries, when a hold ends
+- `app/src/` : the Bluetooth connection, touches, which key sends what, STOP on leaving the app; both flavors
+- `core/src/main/kotlin/bed/core/FakeBed.kt` : the simulated bed the tests trust
+- `app/src/sim/` : the simulated app
+- `proof/target.md` : the hazards and this list

@@ -69,6 +69,14 @@ reported, not fixed and not bent.
 
 **Rules touched:** none
 
+## 5b. Found on the current code (not fixed: the owner has not decided)
+Four tests that follow the spec FAIL today, so they are not in the branch [measured: n=2 runs, deterministic, JVM with simulated Bluetooth]:
+- **AC-82, a third finger can move the bed.** Bluetooth busy 5 to 65 ms; fingers down at 20 ms (empty space, or on Subir cabeza) and 25 ms (empty
+  space), a third on a motor key at 30 ms, the second lifts at 35 ms: that third key moves the bed from 65 ms while it stays down. `TouchGuard.onTouch` spends
+  the third finger only if a motor key was pressed and not yet cut; otherwise only the count in `bind` says no, and `bind` runs late.
+- **AC-85, PARAR shows massage off when the frame did not go out.** Bluetooth refuses PARAR's STOP or its massage-off frame: `BedRemote.stopAll` tells the
+  prediction anyway. Same root as "PARAR gives up" in the report.
+
 ## 6. User-facing strings
 - none.
 

@@ -1,0 +1,3 @@
+# Simulators: tests and the phone suite trust them, so changing one needs a review (checks/lib/test-guard.py).
+core/src/main/kotlin/bed/core/FakeBed.kt   # the simulated bed
+app/src/sim/                               # the simulated app's link to it

@@ -5,8 +5,8 @@
 source "$(dirname "$0")/lib/common.sh"
 step "fast tier" "$ROOT/checks/fast"
 LANE=$("$ROOT/checks/lib/lane.sh")
-# Formal lane (money, auth, personal data...) needs a higher mutation score; see templates/spec.md.
-export MUTATION_MIN="${MUTATION_MIN:-$([[ $LANE == formal ]] && echo 80 || echo 70)}"
+# Formal and physical lanes need a higher mutation score; see templates/spec.md.
+export MUTATION_MIN="${MUTATION_MIN:-$([[ $LANE == formal || $LANE == physical ]] && echo 80 || echo 70)}"
 echo "risk lane: $LANE ($([[ $LANE == spike ]] && echo "smoke only, no mutation" || echo "mutation minimum $MUTATION_MIN%"))"
 
 if [[ $STACK == *ts* ]]; then
@@ -33,7 +33,10 @@ if [[ $STACK == *py* ]]; then
   [[ -d tests/e2e ]] && step "smoke (pytest e2e)" uv run --quiet pytest -q -m e2e
 fi
 if [[ $STACK == *android* ]]; then
-  echo "mutation: no Kotlin mutation tool in this kit yet, skipped"
+  echo "mutation score: NO DISPONIBLE (information only: checks/mutation)"   # checks/proof says it too
+  # about 1 min, so only when a control changed
+  [[ -n $(changed_src '^(checks|tests)/|^proof/target\.md$|^\.simulators$') ]] &&
+    step "self-test of the controls (control paths, test guard, proof)" "$ROOT/tests/controls.sh"
   # Two flavors: real (Bluetooth) and sim (simulated bed); the sim's on-device suite is built here, run on the A06.
   step "gradle: real+sim APKs, sim on-device suite, lint, unit tests" "$ROOT/checks/lib/gradle.sh" \
     assembleRealDebug assembleSimDebug assembleSimDebugAndroidTest lintRealDebug lintSimDebug   :core:test testRealDebugUnitTest testSimDebugUnitTest
