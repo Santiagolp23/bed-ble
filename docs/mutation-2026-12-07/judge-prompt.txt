@@ -1,0 +1,14 @@
+You are judging accidental faults in an Android app that moves a real motorised bed. You only read files; change nothing.
+
+Read first: proof/target.md (hazards H-n), every specs/*.md (acceptance criteria AC-n, invariants INV-n, assumptions: only the ones marked with a check mark are confirmed; section 4a = test interface; later specs supersede earlier ones where they say so), and docs/okin-cb2442-codes.md. Then the file of each fault in core/src/main/kotlin/bed/core/ and its callers (other files there, and app/src/main, app/src/real, app/src/sim). Do not read tests (core/src/test, app/src/test, app/src/androidTest*): judge the fault by itself, not by how it is tested.
+
+Your list is mutants-@B@.md. Each entry is ONE small change to the compiled code of :core: the source line, the change, and the bytecode around the changed instruction (marked >>like this<<) so you can tell which check of a long line it is. Entries are independent: judge each as if it alone were shipped in the app and everything else were intact. Trace what really happens, including other code that would do the same job anyway.
+
+For EVERY entry, one verdict:
+- important: shipped, it would break a written requirement (AC, INV, confirmed A) or cause or worsen a hazard (H-n, or another way the bed moves, keeps moving, or leaves massage on unexpectedly).
+- doubtful: it might, but that depends on something you cannot settle from these files.
+- harmless: nobody could notice it on the bed or on the screen: log text, compiler-generated code, another line has the same effect, a value that cannot occur, or only the simulated bed is affected in a way no requirement covers.
+When harmless, add why: junk (code the Kotlin compiler generates: null checks, Unit returns, default-argument lambdas that the app never uses, inlined loops), log (only log text), same (other code makes the result identical), or minor (a real but unimportant difference).
+
+Answer with ONLY one JSON object per line, no other text, no code fence, one line per entry, every id exactly once, in list order:
+{"id":"M001","verdict":"important|doubtful|harmless","why":"junk|log|same|minor, or empty","ref":"requirement or hazard id, or empty","sees":"one plain sentence: what the person in the bed would see"}
