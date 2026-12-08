@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Mutation testing of :core with open-source Pitest (ADR 0054). By hand only: not part of fast, standard or full.
+#   checks/mutation [extra Pitest options]     e.g. --targetClasses 'bed.core.TouchGuard*'
+# Mutates the classes Gradle compiles for the app (Kotlin version of gradle/libs.versions.toml), runs the JVM tests
+# in core/src/test (JUnit 4; their random seeds are fixed in the tests already).
+# Report: $MUTATION_OUT (default reports/pitest): mutations.xml + index.html. A survivor does not fail this command.
+# *CandidateTest (hazards reproduced, red on purpose) are left out: Pitest needs a green suite.
+#   MUTATORS   default STRONGER plus EXPERIMENTAL_MEMBER_VARIABLE (removes field writes: without it Pitest makes no
+#              mutant of state such as TouchGuard's `spent = count`, which is the spec 017 fix)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+V=1.30.2; JARS="$HOME/.local/opt/pitest-$V"; mkdir -p "$JARS"
+OUT="${MUTATION_OUT:-reports/pitest}"; MUT="${MUTATORS:-STRONGER,EXPERIMENTAL_MEMBER_VARIABLE}"
+
+# Pitest (Apache 2.0) from Maven Central, checksums pinned.
+CP=""
+while read -r sha path; do
+  jar="$JARS/${path##*/}"
+  [[ -f $jar ]] || curl -fsSL "https://repo1.maven.org/maven2/$path" -o "$jar"
+  echo "$sha  $jar" | sha256sum -c --quiet
+  CP+="$jar:"
+done <<JARLIST
+8f142c43e6f5f2d26baae4f317fc6c37a4b4b765b30481f21db721b89f15ee81 org/pitest/pitest/$V/pitest-$V.jar
+775ccf7d2d99f5fa99baecd3fa9fd84fecf14132d63cfef22ff81e409d73a34c org/pitest/pitest-entry/$V/pitest-entry-$V.jar
+e2bbe643656f87893c1568809f1cb343a3816bfe3c367bd83bc181de9532ccbc org/pitest/pitest-command-line/$V/pitest-command-line-$V.jar
+434bd857d2a926b6bf1742d8d86a40391b2094af72ea6ece5de4b85dae1f962d org/pitest/pitest-html-report/$V/pitest-html-report-$V.jar
+121fce2282910c8f0c3ba793a5436b31beb710423cbe2d574a3fb7a73c508e92 org/apache/commons/commons-text/1.14.0/commons-text-1.14.0.jar
+4eeeae8d20c078abb64b015ec158add383ac581571cddc45c68f0c9ae0230720 org/apache/commons/commons-lang3/3.18.0/commons-lang3-3.18.0.jar
+JARLIST
+
+checks/lib/gradle.sh -q :core:testClasses
+MAIN="$PWD/core/build/classes/kotlin/main"; TEST="$PWD/core/build/classes/kotlin/test"
+KV=$(sed -n 's/^kotlin = "\(.*\)"/\1/p' gradle/libs.versions.toml)
+lib() { find "$HOME/.gradle/caches/modules-2" -name "$1" -print -quit; }
+LIBS=""
+for j in "kotlin-stdlib-$KV.jar" "kotlin-test-$KV.jar" "kotlin-test-junit-$KV.jar" junit-4.13.2.jar hamcrest-core-1.3.jar; do
+  f=$(lib "$j"); [[ -n $f ]] || { echo "missing in the Gradle cache: $j"; exit 1; }
+  LIBS+=":$f"
+done
+
+T0=$SECONDS
+"$HOME/.local/opt/jdk/bin/java" -cp "$CP$MAIN:$TEST$LIBS" org.pitest.mutationtest.commandline.MutationCoverageReport \
+  --reportDir "$OUT" --timestampedReports=false --outputFormats XML,HTML \
+  --targetClasses 'bed.core.*' --targetTests 'bed.core.*Test' --excludedTestClasses 'bed.core.*CandidateTest' --sourceDirs core/src/main/kotlin \
+  --mutableCodePaths "$MAIN" --mutators "$MUT" --threads "${MUTATION_THREADS:-6}" --verbosity "${MUTATION_VERBOSITY:-QUIET_WITH_PROGRESS}" "$@"
+echo "mutation: $((SECONDS - T0)) s, $OUT/mutations.xml"
