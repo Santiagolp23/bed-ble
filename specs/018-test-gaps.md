@@ -10,7 +10,8 @@
 
 ## 2. Scope
 - **In**: JVM tests for rows 1, 2, 3, 4, 5, 6 and 8 of the report's Open table; `checks/mutation` (information, in no tier); the kit's test guard;
-  the kit's physical lane; a list of control paths in `proof/target.md`, enforced by `checks/fast`.
+  the kit's physical lane; a list of control paths in `proof/target.md`, enforced by `checks/fast`;
+  `checks/merge` refuses a stacked iteration (hub review, 2026-12-07).
 - **Out**: the hazards found by the report (not decided yet: nothing is fixed, signed or accepted); row 7; any change in `core/src/main`,
   `app/src/main`, `app/src/real` or `app/src/sim`; changing existing tests.
 
@@ -56,6 +57,9 @@ reported, not fixed and not bent.
   the spec is in the physical lane, approved, and its hazards are signed. Tests and texts do not trigger it.
 - "The current spec's work" = since `iter/NNN` left `main` or the previous iteration, plus what is not committed yet.
 - The signature names the hazard table it signs (`table <code>`). Same table in a later spec → the same signature is enough; changed → sign again.
+- "Approved" is read only from the spec's header line (`> Owner: ... Status: approved`). The list includes the Gradle build files.
+- `checks/merge` refuses, before merging anything, a branch that carries commits of an earlier `iter/NNN` not in `main` yet: that one merges
+  first, through its own checks. If git cannot tell, it refuses.
 - Bootstrap: this iteration creates the list, so on `iter/018` only, while neither its start nor `main` has the list, `proof/target.md` may change
   by adding that section and nothing else. Code under the listed paths is still checked. Once `main` has the list, this can never apply again.
 

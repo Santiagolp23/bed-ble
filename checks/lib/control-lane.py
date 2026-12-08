@@ -120,7 +120,8 @@ def why_not(n):
     if lane != "physical":
         return f"{specs[0]} is in the {lane} lane"
     text = now(specs[0])
-    if not re.search(r"Status: *approved", text, re.I):
+    header = re.search(r"^> *Owner\b.*$", text.split("\n## ")[0], re.M)  # the first one, above every section
+    if not header or not re.search(r"Status: *approved\b", header.group(), re.I):
         return f"{specs[0]} is not approved"
     code, rows = table_code(text)
     if not rows:

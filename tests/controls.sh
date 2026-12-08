@@ -13,7 +13,8 @@ git config --global user.email t@t; git config --global user.name t; git config 
 N=0 FAIL=0
 R="$T/repo"; MOTOR=core/src/main/kotlin/bed/core/BedController.kt; LIST=proof/target.md
 
-lighten() { # steps that have nothing to do with the rule
+lighten() { # steps that have nothing to do with the rule; checks/merge runs checks/fast instead of checks/full
+  printf '#!/bin/sh\nexec checks/fast\n' > checks/full
   [[ ${CONTROLS_FULL:-0} == 1 ]] && return
   for f in checks/lib/core-tests.sh device/test/publish-version.sh; do printf '#!/bin/sh\nexit 0\n' > "$f"; done
 }
@@ -68,9 +69,14 @@ fresh; spec 900 Fast; mkdir -p app/src/debug/java; echo 'class X' > app/src/debu
 fresh; spec 900 Fast; git mv $MOTOR docs/BedController.kt; ci x; red "motor file moved out" "$MOTOR"
 fresh; spec 900 Fast; echo '// x' >> core/src/main/kotlin/bed/core/FakeBed.kt; ci x; red "simulated bed" "FakeBed.kt"
 fresh; spec 900 Fast; echo '// x' >> app/src/sim/java/dev/santi/bed/ble/Links.kt; ci x; red "simulated app" "app/src/sim/"
-fresh; spec 900 Fast; sed -i '/^- `core/d;/^- `app/d' $LIST; motor; ci x; red "path taken off the list and its code changed" "$MOTOR"
+for f in build.gradle.kts settings.gradle.kts core/build.gradle.kts app/build.gradle.kts; do
+  fresh; spec 900 Fast; echo '// x' >> $f; ci x;            red   "build file $f" "  $f"; done
+fresh; spec 900 Fast; echo '# x' >> gradle/libs.versions.toml; ci x; red "library versions" "  gradle/libs.versions.toml"
+fresh; spec 900 Fast; sed -i '/^- `core;/^- `app/d' $LIST; motor; ci x; red "path taken off the list and its code changed" "$MOTOR"
 fresh; spec 900 Fast; sed -i '/^## Control paths/,$d' $LIST; motor; ci x; red "the whole list deleted" "no '## Control paths' list"
 fresh; spec 900 Physical "" "" draft; sign 900; motor; ci x; red  "physical spec still a draft" "is not approved"
+fresh; spec 900 Physical "" "" draft; sed -i 's/^## 3/It says "Status: approved" here.\n> Owner: x · Status: approved\n&/' specs/900-x.md; sign 900; motor; ci x
+                                                            red   "a draft that quotes 'Status: approved' further down" "is not approved"
 fresh; motor; ci x;                                         red   "no spec" "needs exactly one spec"
 fresh; spec 901 Physical; spec 900 Fast; sed -i "s/^Signed.*/Signed by the owner: TEST · table 0/" specs/901-x.md; motor; ci x
 export SPEC=specs/901-x.md;                                 red   "SPEC= points at another, physical spec" "900-x.md is in the fast lane"; unset SPEC
@@ -94,6 +100,20 @@ fresh; spec 900 Physical; sign 900; motor; ci x; git checkout -q main; git merge
                                                             green "main, right after that merge"
 git checkout -qb iter/901-x; spec 901 Fast; ci x;           green "fast spec after that merge"
 fresh 901; spec 901 Fast; motor; ci x; git branch iter/900-x; red "an earlier iteration moved onto this work hides nothing" "in the fast lane"
+
+# --- checks/merge and a stacked iteration (the copy has no GitHub: a merge done ends in exit 3) ---------------------------
+merge() { M0=$(git rev-parse main); checks/merge > "$T/out" 2>&1; RC=$?; }
+refused() { merge; local r=bad; ((RC == 1)) && grep -qF -- "$2" "$T/out" && [[ $(git rev-parse main) == "$M0" ]] && r=ok; result "AC-87 merge refused: $1" $r; }
+merged() { merge; local r=bad; ((RC == 3)) && [[ $(git rev-parse main) != "$M0" ]] && r=ok; result "AC-87 merge done: $1" $r; }
+stack() { fresh; spec 900 Fast; "$@"; ci x; git checkout -qb iter/901-x; spec 901 Fast; ci x; }
+stack motor;                                                refused "901 carries the red 900, not in main" "merge iter/900-x first"
+stack true;                                                 refused "also when 900 is green" "merge iter/900-x first"
+stack motor; git branch -qD iter/900-x;                     refused "also when the branch 900 was deleted" "merge iter/900 first"
+stack true; git checkout -q iter/900-x;                     merged  "900 itself, with 901 waiting on top"
+git checkout -q iter/901-x;                                 merged  "901, once 900 is in main"
+stack motor; git update-ref refs/heads/iter/800-bad HEAD; echo 1111111111111111111111111111111111111111 > .git/refs/heads/iter/800-bad
+                                                            refused "git cannot read an earlier iteration" "cannot tell"
+rm -f .git/refs/heads/iter/800-bad
 
 # --- bootstrap: the iteration that creates the list, and never again ----------------------------------------------------
 before() { # main as it was before spec 018

@@ -33,4 +33,9 @@ a folder ends in "/". Whole folders, so a new file is covered from its first day
 - `app/src/` : the Bluetooth connection, touches, which key sends what, STOP on leaving the app; both flavors
 - `core/src/main/kotlin/bed/core/FakeBed.kt` : the simulated bed the tests trust
 - `app/src/sim/` : the simulated app
+- `core/build.gradle.kts` : what gets built, and with which libraries
+- `app/build.gradle.kts` : the same, for the app and its flavors
+- `build.gradle.kts` : the same, for both
+- `settings.gradle.kts` : which modules there are and where libraries come from
+- `gradle/libs.versions.toml` : library versions
 - `proof/target.md` : the hazards and this list
