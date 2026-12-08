@@ -130,7 +130,7 @@ before() { # main as it was before spec 018
 before 018;                                                 green "bootstrap: 018 adds the list"
 sed -i 's/^- H-2:/- H-2 (accepted):/' $LIST; ci x;          red   "bootstrap: 018 also edits a hazard" "in the fast lane"
 before 018; motor; ci x;                                    red   "bootstrap: 018 also changes the motor" "$MOTOR"
-before 019;                                                 red   "bootstrap: another iteration adds the list" "in the fast lane"
+before 899;                                                 red   "bootstrap: another iteration adds the list" "in the fast lane"
 before 018; B=$(git rev-parse HEAD); git checkout -q main; git checkout -q "$BASE" -- $LIST; ci "list in main"
 git checkout -qf "iter/018-x"; git reset -q --hard "$B";    red   "bootstrap: not once main has the list" "in the fast lane"
 
