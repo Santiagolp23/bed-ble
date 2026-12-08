@@ -141,6 +141,8 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
             shown.onAllOff()
             poller.afterMassageCommand()
         },
+        elapsed = SystemClock::elapsedRealtime, // counts phone sleep, unlike the scheduler's uptime
+        onNotArrived = { v -> _ui.update { it.copy(pararNotArrived = v) } },
         log = { Log.i(UI_TAG, it) },
     )
 
@@ -266,7 +268,7 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
 
     /** BLE thread: a key went out. */
     private fun onPressed(cmd: BedCommand) {
-        if (!cmd.name.startsWith("MASSAGE_")) return
+        if (!cmd.massages) return
         massage.onSent(cmd)
         shown.onKey(cmd)
         poller.afterMassageCommand()

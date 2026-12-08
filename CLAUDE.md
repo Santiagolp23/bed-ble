@@ -8,6 +8,7 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified).
   timing, STOP rules, pre-emption, 60 s cap; STOP at once on release), `HoldWatch` (screen off mid-hold → STOP),
   `TouchGuard` (raw touches: CANCEL / new DOWN / lift end a hold; 300 ms finger-down watchdog),
   `BedRemote` (press/stop order; after a stop only a fresh press moves: spec 017),
+  `PararDelivery` (PARAR pending up to 10 s until Bluetooth accepts it all: spec 019),
   `WriteRetry`, `ScanPacer` (scan spacing). All safety logic, tested with a fake clock in
   `core/src/test`.
 - `app/` Android: `ble/BleLink.kt` (scan, GATT, write-without-response; one thread), `BedViewModel.kt`
@@ -19,7 +20,7 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified).
 - Massage: `StatusDecoder` (`docs/captures/status-format.md`), `MassageState` (shown state: on/off and
   timer predicted, mode/levels pending "…" until the bed answers; STALE after 5 s), `StatusPoller` (`00b0` every 2 s,
   150 ms after a massage key, never while busy). Logs: `BedNotify`, `BedUi`, `BedSim`. PARAR = `stopAll`.
-- Flavors: `real` (BleLink) / `sim` (`app/src/sim`: SimLink + core `FakeBed`), chosen by `Links` per flavor.
+- Flavors: `real` (BleLink) / `sim` (`app/src/sim`: SimLink + core `FakeBed`), chosen by `Links` per flavor. Sim link faults over adb: `SimFaults.kt`.
 - `site/` download page; `checks/publish` copies the APK there and to `/mnt/shared/bed/` and (re)starts
   `preview-bed` on port 8740 → `http://pc:8740/`.
 - Signing: `keystore/debug.keystore` (public, password `android`), committed so updates install over

@@ -18,7 +18,8 @@ data class TouchToken(val id: Int, val gesture: Long, val n: Long = 0)
  * - `cancel`: ACTION_CANCEL (Android took the gesture: shade, system gesture, palm, window change);
  * - `new-down`: a new gesture started (DOWN, even with the same pointer id) or a second finger went down outside
  *   every motor key (spec 013 AC-57: PARAR, a preset, empty space; A-31 for everything but motor keys);
- * - `third-finger`: a third finger went down anywhere while a hold is bound (spec 013 AC-58, A-32);
+ * - `third-finger`: a third finger went down anywhere while a hold is bound (spec 013 AC-58, A-32). Hold or no hold, it
+ *   also spends the three fingers (spec 019 AC-94);
  * - `up`: the held finger lifted (a clean release).
  * Spec 013: up to two holds, each bound to its own finger ([bind] with `alongside`); a second finger on a motor key
  * ([onTouch] `onMotorKey`) keeps the first hold.
@@ -30,6 +31,7 @@ class TouchGuard(private val onEnd: (BedCommand, String) -> Unit) {
     private var gesture = 0L
     private var count = 0L // finger-downs so far
     private var spent = 0L // fingers up to this one went down before the last stop
+    private var waited = 0L // the same, for the last PARAR that had to wait: those do nothing at all (spec 019)
     private var touching: TouchToken? = null // the finger of the raw event the screen is handling now
     private val onKeys = mutableSetOf<Long>() // fingers that pressed a motor key, bound already or still queued
     private val down = mutableMapOf<Int, TouchToken>() // pointer id -> the finger
@@ -47,7 +49,7 @@ class TouchGuard(private val onEnd: (BedCommand, String) -> Unit) {
     @Synchronized
     fun pressKey(): TouchToken? = current()?.also { onKeys += it.n }
 
-    /** The finger behind a tap right now (a preset fires on its lift); no touch event (TalkBack) = a new one. */
+    /** The finger behind a tap right now (presets and the light fire on lift); no touch event (TalkBack) = a new one. */
     @Synchronized
     fun tapping(): TouchToken = touching ?: TouchToken(NO_POINTER, gesture, ++count)
 
@@ -58,6 +60,17 @@ class TouchGuard(private val onEnd: (BedCommand, String) -> Unit) {
     /** A stop: every finger that went down until now is spent. */
     @Synchronized
     fun stop() { spent = count }
+
+    /** PARAR had to wait to arrive, or expired: every finger that went down until now does nothing, not even the light. */
+    @Synchronized
+    fun pararWaited() {
+        spent = count
+        waited = count
+    }
+
+    /** This finger went down before the end of such a wait. */
+    @Synchronized
+    fun waited(t: TouchToken): Boolean = t.n <= waited
 
     /** No stop since this finger went down. */
     @Synchronized
@@ -79,9 +92,9 @@ class TouchGuard(private val onEnd: (BedCommand, String) -> Unit) {
                 }
                 TouchAction.POINTER_DOWN -> {
                     val third = (down.keys + pointerId).size >= MAX_FINGERS
-                    // A cut spends the fingers before it; a third finger on a motor key is spent too (AC-58).
-                    val cut = motorPressed() && (third || !onMotorKey)
-                    if (cut) spent = if (onMotorKey) count + 1 else count
+                    // A cut spends the fingers before it. A third finger, anywhere, spends all three: whatever they left
+                    // waiting for a busy Bluetooth must not run once one of them has lifted (H-7, spec 019).
+                    if (third) spent = count + 1 else if (motorPressed() && !onMotorKey) spent = count
                     last = TouchToken(pointerId, gesture, ++count).also { down[pointerId] = it }
                     when {
                         third -> all to "third-finger"

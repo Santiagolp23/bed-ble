@@ -36,6 +36,7 @@ sealed interface ControllerEvent {
  *   the first (spec 013): one frame with the OR of their motor bits ([MotorBits]), opposite directions of one
  *   motor cancel, a third key stops everything, the cap counts from the first key.
  * - Any send failure cancels everything and makes one STOP attempt.
+ * - PARAR ([stopAll]) is the exception: it insists until it arrives ([PararDelivery], spec 019), ahead of everything else.
  * Not thread-safe: call it, and run the [Scheduler]'s tasks, on one thread.
  */
 class BedController(
@@ -48,6 +49,7 @@ class BedController(
     private val onStopSent: () -> Unit = {},
     /** Asked right before every motor frame; false (screen off) ends the hold with a STOP instead (spec 011). */
     private val mayContinue: () -> Boolean = { true },
+    pararHooks: PararHooks = PararHooks(),
     private val listener: (ControllerEvent) -> Unit = {},
 ) {
     private var current: BedCommand? = null // the one-shot in progress, or the first held motor
@@ -60,6 +62,7 @@ class BedController(
     private var tickTimer: Cancellable? = null
     private var generation = 0 // bumps on every reset, so a stale timer task does nothing
     private val timers = mutableListOf<Cancellable>()
+    private val parar = PararDelivery(sink, scheduler, timing, pararHooks, onStopSent)
 
     /** The action in progress (motor held or one-shot waiting for its STOP), else null. */
     val active: BedCommand? get() = current
@@ -67,24 +70,35 @@ class BedController(
     /** The motor keys held now (0, 1 or 2). */
     val held: Set<BedCommand> get() = heldKeys.toSet()
 
-    /** Something is in progress: a motor held or a one-shot waiting for its STOP. */
-    val busy: Boolean get() = current != null || stopOwed
+    /** Something is in progress: a motor held, a one-shot waiting for its STOP, or PARAR on its way. */
+    val busy: Boolean get() = current != null || stopOwed || parar.pending
+
+    /** PARAR was touched and has neither arrived nor expired. */
+    val pararPending: Boolean get() = parar.pending
+
+    /** Asked before every write try while PARAR is pending: only its own frames, and only until it expires. */
+    val pararMayWrite: Boolean get() = parar.sending && !parar.expired
 
     /**
      * PARAR: STOP now; with [massageOff], also the absolute all-massage-off frame right after and
-     * STOP 105 ms later (like a one-shot). Never sends the massage toggle.
+     * STOP 105 ms later (like a one-shot). Never sends the massage toggle. Insists until it arrives, at most
+     * [Timing.pararKeepMs] after [touchedAt].
      */
-    fun stopAll(massageOff: Boolean) {
-        if (!massageOff) return cancel()
+    fun stopAll(massageOff: Boolean, touchedAt: Long = parar.now()) {
         reset()
-        if (!send(BedCommand.STOP)) return
-        if (!sendFrame(Frames.bytes(Frames.ALL_MASSAGE_OFF), isStop = false)) return
-        stopOwed = true
-        later(timing.oneshotStopMs) { stopNow() }
+        parar.start(massageOff, touchedAt)
+        listener(ControllerEvent.Stopped)
     }
+
+    /** True if a key may go out: PARAR is not pending, or only its closing STOP was missing and that just went out. */
+    fun clearOfParar(): Boolean = parar.finish()
+
+    /** The link is usable again: a pending PARAR goes out first. */
+    fun linkReady() = parar.attempt()
 
     fun press(cmd: BedCommand) {
         if (cmd.kind == Kind.STOP) return cancel()
+        if (!clearOfParar()) return
         if (current != null || stopOwed) {
             reset()
             if (!send(BedCommand.STOP)) return
@@ -128,12 +142,15 @@ class BedController(
     /** STOP right now, whatever is going on (also when idle: a preset may be travelling). */
     fun cancel() {
         reset()
-        stopNow()
+        if (!parar.pending) return stopNow()
+        parar.attempt()
+        listener(ControllerEvent.Stopped)
     }
 
     /** The connection dropped: nothing can be sent; the box stops motors on its own. */
     fun linkLost() {
         reset()
+        parar.linkLost()
         listener(ControllerEvent.Stopped)
     }
 

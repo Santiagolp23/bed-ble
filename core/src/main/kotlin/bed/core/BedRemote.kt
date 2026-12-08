@@ -1,5 +1,7 @@
 package bed.core
 
+import java.util.concurrent.atomic.AtomicInteger
+
 /** The BLE thread's queue: [post] at the end; [postFirst] ahead of everything already waiting (spec 008). */
 interface BleQueue {
     fun post(block: () -> Unit)
@@ -16,6 +18,8 @@ interface BleQueue {
  * was touched later. So every stop first spends the fingers that are down ([TouchGuard.stop]), and nothing that moves
  * the bed goes out for a spent finger: not a press ([pressNow]), not a frame already being written ([mayMove]).
  * Stops touched on the screen spend at the touch, not when they run: a key touched right after must work.
+ * PARAR also drops the massage keys touched before it, and while it is on its way ([PararDelivery]) no key goes out
+ * (spec 019).
  */
 class BedRemote(
     private val queue: BleQueue,
@@ -29,23 +33,28 @@ class BedRemote(
     private val onEvent: (ControllerEvent) -> Unit = {},
     /** Whether PARAR also sends the massage-off frame ([PararPolicy]). */
     private val massageOff: () -> Boolean = { true },
-    /** A key went to the controller (massage prediction). */
+    /** A key's frame was accepted by Bluetooth (massage prediction). */
     private val onPressed: (BedCommand) -> Unit = {},
-    /** PARAR went to the controller with the massage-off frame. */
-    private val onAllOff: () -> Unit = {},
+    /** PARAR's massage-off frame was accepted by Bluetooth. */
+    onAllOff: () -> Unit = {},
     /** The clock of PARAR's 10 s: monotonic and counting phone sleep (spec 019). Called from both threads. */
     private val elapsed: () -> Long = scheduler::now,
     /** BLE thread, on change: whether the screen must say that PARAR did not reach the bed (spec 019). */
     private val onNotArrived: (Boolean) -> Unit = {},
     private val log: (String) -> Unit = {},
 ) {
+    private var keysSent = 0L // BLE thread: frames accepted that are not STOP
     private val controller: BedController = BedController(
-        sink,
+        FrameSink { f ->
+            sink.send(f)
+            if (!f.contentEquals(BedCommand.STOP.frame)) keysSent++
+        },
         scheduler,
         timing,
         onMotorFrame = { onMotorFrame() },
         onStopSent = onStopSent,
         mayContinue = ::mayContinue, // checked before every motor frame (the 300 ms tick)
+        pararHooks = PararHooks(ready, elapsed, onAllOff, ::notArrived, ::pararWaited),
         listener = ::onControllerEvent,
     )
 
@@ -58,6 +67,9 @@ class BedRemote(
     private val clock = scheduler::now
     private var connected = false // BLE thread
     private var mover: TouchToken? = null // BLE thread: the finger behind the last press that moves the bed
+    private val parars = AtomicInteger() // PARAR touches so far
+    private var massageAt = 0 // BLE thread: [parars] when the massage key last sent was touched
+    private var notArrived = false // BLE thread: the screen is saying so
     private var rawSeq = 0L // raw events fed so far (UI thread)
     private var cancelSeq = -1L // the raw event whose cut already posted a cancel: two holds cut at once, one STOP
 
@@ -78,7 +90,7 @@ class BedRemote(
     val busy: Boolean get() = controller.busy
 
     /** PARAR was touched and has not reached the bed yet, nor expired (spec 019). */
-    val pararPending: Boolean get() = false
+    val pararPending: Boolean get() = controller.pararPending
 
     /** A finger is bound to a hold (for logging raw events during holds only). */
     val touchBound: Boolean get() = touchGuard.bound
@@ -111,12 +123,10 @@ class BedRemote(
 
     fun press(cmd: BedCommand) {
         log("tap=${cmd.name}") // on touch down: start of the latency measurement
-        val finger = when { // the finger pressing now (same event)
-            cmd.kind == Kind.MOTOR -> touchGuard.pressKey()
-            cmd.moves -> touchGuard.tapping()
-            else -> null
-        }
-        queue.post { pressNow(cmd, finger) }
+        // the finger pressing now (same event)
+        val finger = if (cmd.kind == Kind.MOTOR) touchGuard.pressKey() else touchGuard.tapping()
+        val parar = parars.get()
+        queue.post { if (mayPress(cmd, finger, parar)) pressNow(cmd, finger) }
     }
 
     /** STOP goes out inside release(), at once (spec 011: <= 100 ms after the finger lifts). */
@@ -137,29 +147,41 @@ class BedRemote(
     /** A stop was asked for: no press made until now may move the bed any more (the STOP itself is the caller's). */
     fun dropPresses() = touchGuard.stop()
 
-    /** PARAR: STOP plus the absolute all-massage-off frame. Never the on/off toggle: it could turn massage ON. */
+    /**
+     * PARAR: STOP plus the absolute all-massage-off frame. Never the on/off toggle: it could turn massage ON. With no
+     * link or a busy one it stays pending up to 10 s from now (spec 019).
+     */
     fun stopAll() {
         dropPresses()
+        parars.incrementAndGet()
         log("tap=STOP")
-        queue.postFirst {
-            if (!ready()) {
-                controller.linkLost()
-            } else {
-                val off = massageOff()
-                controller.stopAll(off)
-                if (off) onAllOff()
-            }
-        }
+        val at = elapsed()
+        queue.postFirst { controller.stopAll(massageOff(), at) }
     }
 
     // --- BLE thread ---------------------------------------------------------------------------
 
+    /**
+     * [parar]: what [parars] was when the key was touched. A stale key is dropped before it can hurry PARAR's closing STOP,
+     * and checked again after: that STOP may have been what PARAR was waiting for.
+     */
+    private fun mayPress(cmd: BedCommand, finger: TouchToken?, parar: Int): Boolean {
+        val why = stale(cmd, finger, parar)
+            ?: if (controller.clearOfParar()) stale(cmd, finger, parar) else "parar-pending"
+        if (why != null) log("drop=${cmd.name} why=$why") else if (cmd.massages) massageAt = parar
+        return why == null
+    }
+
+    private fun stale(cmd: BedCommand, finger: TouchToken?, parar: Int): String? = when {
+        !ready() -> "not-ready"
+        cmd.moves && !connected -> "not-connected"
+        cmd.moves && finger?.let(touchGuard::fresh) == false -> "stopped"
+        cmd.massages && parar != parars.get() -> "parar"
+        finger?.let(touchGuard::waited) == true -> "parar-waited"
+        else -> null
+    }
+
     private fun pressNow(cmd: BedCommand, finger: TouchToken?) {
-        if (!ready()) return
-        if (cmd.moves && (!connected || finger?.let(touchGuard::fresh) == false)) {
-            log("drop=${cmd.name} why=${if (connected) "stopped" else "not-connected"}")
-            return
-        }
         // A second motor key while the first one's finger is still down: hold both (spec 013, AC-54).
         val alongside = cmd.kind == Kind.MOTOR && controller.held.isNotEmpty() && cmd !in controller.held &&
             touchGuard.held().isNotEmpty()
@@ -171,9 +193,24 @@ class BedRemote(
         }
         if (cmd.moves) mover = finger
         if (alongside) log("add=${cmd.name} held=${heldNames()}")
+        val before = keysSent
         if (alongside) controller.add(cmd) else controller.press(cmd) // the frame goes out first; the screen follows
         if (cmd.kind == Kind.MOTOR) holdWatch.onHoldStart()
+        if (keysSent == before) return // refused, or dropped by a stop: nothing to predict (H-8)
+        notArrived(false)
         onPressed(cmd)
+    }
+
+    private fun notArrived(value: Boolean) {
+        if (value == notArrived) return
+        notArrived = value
+        log("parar-arrived=${!value}")
+        onNotArrived(value)
+    }
+
+    /** PARAR had to wait: whatever was touched meanwhile does nothing, however late it runs or lifts. */
+    private fun pararWaited() {
+        touchGuard.pararWaited()
     }
 
     /** STOP if connected; if not, nothing can be sent: just forget the hold. */
@@ -191,10 +228,19 @@ class BedRemote(
         if (value == connected) return
         connected = value
         dropPresses()
+        if (value) controller.linkReady()
     }
 
-    /** Asked before every write try: a frame that moves the bed needs a press with no stop since ([WriteRetry]). */
-    fun mayMove(frame: ByteArray): Boolean = !BedCommand.moves(frame) || mover?.let(touchGuard::fresh) == true
+    /**
+     * Asked before every write try ([WriteRetry]): a frame that moves the bed needs a press with no stop since; a massage
+     * key, one with no PARAR since; and while PARAR is pending nothing but its own frames goes out (spec 019).
+     */
+    fun mayMove(frame: ByteArray): Boolean = when {
+        controller.pararPending -> controller.pararMayWrite
+        BedCommand.moves(frame) -> mover?.let(touchGuard::fresh) == true
+        BedCommand.massages(frame) -> massageAt == parars.get()
+        else -> true
+    }
 
     /** Before every motor frame: the screen is on and the finger that pressed is still down (AC-49 watchdog). */
     private fun mayContinue(): Boolean {

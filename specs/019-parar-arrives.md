@@ -42,14 +42,15 @@
 - Once STOP and all-massage-off are accepted, a fresh key works: the closing STOP goes out at once, then the key.
 
 ### AC-91: PARAR expires
-- **GIVEN** 10 s since the touch and PARAR not arrived **THEN** it is never sent, not even a try that was already under way; "PARAR no llegó" is shown.
+- **GIVEN** 10 s since the touch and PARAR not arrived **THEN** nothing of it is sent any more, not even a try already under way; "PARAR no llegó" is shown.
+  STOP and all-massage-off accepted just before the 10 s: the closing STOP goes out early, inside them.
 - The clock is monotonic and counts phone sleep. Nothing is kept if Android kills the app.
 - **Background or screen off**: PARAR stays pending and its 10 s keep counting. In the background the app lets go of the bed, so nothing is sent there; coming
   back within the 10 s reconnects and sends it. Why: the signed mitigation has no exception, dropping it would leave the preset travelling, and it only stops.
 
 ### AC-92: The message goes away only when it stopped being true
-- It stays until a PARAR arrives or another key is sent while connected. Touching it does nothing. It shows on every screen of the app, and hides "No se pudo
-  enviar la orden. Se detuvo todo." while it is there (that would say the opposite).
+- It stays until a PARAR arrives or another key is sent while connected. It shows inside the PARAR key, on every screen, whole at fonts 0.9 to 1.3, and no key
+  moves or changes size (there is no free room on the A06). Touching it is PARAR again. It hides "No se pudo enviar la orden. Se detuvo todo." (the opposite).
 
 ### AC-93: PARAR insists with Bluetooth busy (key)
 - **GIVEN** connected and Bluetooth refusing writes **WHEN** PARAR is touched **THEN** it is tried until the whole sequence is accepted, at most 10 s, and
@@ -117,7 +118,7 @@ Accounts: no · Stored data: no
 |----|----------------|---------------|
 | AC-89 | `PararArrivesTest`; phone `PararArrivesSimTest` | 8a.1, C1 |
 | AC-90 | `PararArrivesTest` | C1 |
-| AC-91 | `PararExpiresTest` | C1 |
+| AC-91 | `PararExpiresTest`, `PararArrivesAppTest` | C1 |
 | AC-92 | `PararArrivesTest`, `PararNoticeTest` | C1 |
 | AC-93 | `PararBusyTest`; phone `PararArrivesSimTest` | 8a.1, C2 |
 | AC-94 | `ThirdFingerBusyTest` | C2 |
