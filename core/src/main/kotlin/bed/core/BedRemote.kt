@@ -33,6 +33,10 @@ class BedRemote(
     private val onPressed: (BedCommand) -> Unit = {},
     /** PARAR went to the controller with the massage-off frame. */
     private val onAllOff: () -> Unit = {},
+    /** The clock of PARAR's 10 s: monotonic and counting phone sleep (spec 019). Called from both threads. */
+    private val elapsed: () -> Long = scheduler::now,
+    /** BLE thread, on change: whether the screen must say that PARAR did not reach the bed (spec 019). */
+    private val onNotArrived: (Boolean) -> Unit = {},
     private val log: (String) -> Unit = {},
 ) {
     private val controller: BedController = BedController(
@@ -72,6 +76,9 @@ class BedRemote(
     val active: BedCommand? get() = controller.active
     val held: Set<BedCommand> get() = controller.held
     val busy: Boolean get() = controller.busy
+
+    /** PARAR was touched and has not reached the bed yet, nor expired (spec 019). */
+    val pararPending: Boolean get() = false
 
     /** A finger is bound to a hold (for logging raw events during holds only). */
     val touchBound: Boolean get() = touchGuard.bound

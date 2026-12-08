@@ -24,6 +24,7 @@ You own these words. Change the text column, tell me, and I'll update
 | `msg_none_found` | Todavía no aparece ninguna cama. Acércate y revisa que esté enchufada. |
 | `msg_cap` | Se detuvo sola: máximo 60 segundos seguidos. |
 | `msg_send_failed` | No se pudo enviar la orden. Se detuvo todo. |
+| `msg_parar_not_arrived` | PARAR no llegó |
 | `action_enable_bt` | Encender Bluetooth |
 | `action_grant` | Dar permiso |
 | `action_open_settings` | Abrir ajustes |

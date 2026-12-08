@@ -65,6 +65,8 @@ data class UiState(
     val positions: bed.core.BedPositions? = null,
     /** Motor keys held now (0, 1 or 2, spec 013): all of them are lit. */
     val held: Set<BedCommand> = emptySet(),
+    /** The last PARAR did not reach the bed (spec 019). */
+    val pararNotArrived: Boolean = false,
 )
 
 /** What the screen can ask for. [BedViewModel] is the real one; UI tests use a recorder. */

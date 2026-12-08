@@ -13,6 +13,8 @@ data class Timing(
     val repeatMs: Long = 300, // [source: docs/okin-cb2442-codes.md, OKIN capture]
     val oneshotStopMs: Long = 105, // [source: same]
     val maxHoldMs: Long = 60_000, // owner decision 2026-12-01 (spec 009); was 30 s
+    val pararKeepMs: Long = 10_000, // [assumption] signed by the owner in H-5, H-6, H-9 (spec 019)
+    val pararRetryMs: Long = 15, // pause between rounds of tries of a refused PARAR: WriteRetry's own gap
 )
 
 sealed interface ControllerEvent {
