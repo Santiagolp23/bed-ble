@@ -52,6 +52,14 @@ red() { check; local r=bad
   ((RC != 0)) && grep -qF -- "$2" "$T/out" && grep -q '✗ control of the bed' "$T/out" && r=ok; result "AC-87 red: $1" $r; }
 green() { check; local r=bad; ((RC == 0)) && r=ok; result "AC-87 green: $1" $r; }
 
+# B-1 (review): an edit that breaks or changes nothing leaves its case testing nothing, so it fails the run
+sed() { # only -i edits: the last argument is the file
+  [[ $1 == -i ]] || { command sed "$@"; return; }
+  local f=${*: -1} was; was=$(cksum < "$f")
+  if command sed "$@" && [[ $(cksum < "$f") != "$was" ]]; then return; fi
+  echo "FAIL B-1: the edit changed nothing: sed $*"; N=$((N + 1)) FAIL=1
+}
+
 # --- the five cases of the order -------------------------------------------------------------------------------------
 fresh; spec 900 Fast; motor; ci x;                          red   "motor change, fast spec" "in the fast lane"
 fresh; spec 900 Physical; sign 900; motor; ci x;            green "motor change, physical spec, signed"
