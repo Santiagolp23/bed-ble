@@ -80,7 +80,7 @@ fresh; spec 900 Fast; echo '// x' >> app/src/sim/java/dev/santi/bed/ble/Links.kt
 for f in build.gradle.kts settings.gradle.kts core/build.gradle.kts app/build.gradle.kts; do
   fresh; spec 900 Fast; echo '// x' >> $f; ci x;            red   "build file $f" "  $f"; done
 fresh; spec 900 Fast; echo '# x' >> gradle/libs.versions.toml; ci x; red "library versions" "  gradle/libs.versions.toml"
-fresh; spec 900 Fast; sed -i '/^- `core;/^- `app/d' $LIST; motor; ci x; red "path taken off the list and its code changed" "$MOTOR"
+fresh; spec 900 Fast; sed -i '/^- `core/d;/^- `app/d' $LIST; motor; ci x; red "path taken off the list and its code changed" "$MOTOR"
 fresh; spec 900 Fast; sed -i '/^## Control paths/,$d' $LIST; motor; ci x; red "the whole list deleted" "no '## Control paths' list"
 fresh; spec 900 Physical "" "" draft; sign 900; motor; ci x; red  "physical spec still a draft" "is not approved"
 fresh; spec 900 Physical "" "" draft; sed -i 's/^## 3/It says "Status: approved" here.\n> Owner: x · Status: approved\n&/' specs/900-x.md; sign 900; motor; ci x
