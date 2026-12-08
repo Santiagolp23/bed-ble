@@ -109,3 +109,10 @@
 - core TouchGuard.tapping(): a preset press with no raw event in progress counts as fresh (TalkBack rule). Safety for real touches therefore relies on Compose calling onClick synchronously inside dispatchTouchEvent, so a Compose upgrade that defers clicks would reopen AC-75 for presets.
 - core WriteRetry: a stop landing between the mayMove check and the write cannot be caught. That frame goes out and the STOP follows right after.
 - The diff range starts at 4b61b90 and includes specs 011-016. Those were read mainly where they touch the stop and press path.
+
+## 2026-12-07 iter/018-test-gaps round 1
+- checks/lib/control-lane.py start(): as the spec defines 'the current spec's work', a fast iter/901 branched from a RED, unsigned iter/900 is green, and checks/merge would carry 900's unsigned motor change into main. Merge could also check everything since main.
+- checks/lib/control-lane.py why_not(): 'Status: approved' is searched in the whole spec text, so a draft that quotes that phrase anywhere counts as approved.
+- checks/lib/test-guard.py: checks/ is excluded, so a small edit to checks/lib/core-tests.sh that skips tests is not seen as test configuration and needs no review in the fast lane if under 150 lines.
+- proof/target.md Control paths: core/build.gradle.kts and app/build.gradle.kts are not listed, so source sets or dependencies of the control code can change without a physical spec.
+- checks/mutation: an interrupted curl leaves a partial jar, and later runs fail the checksum until it is deleted by hand.
