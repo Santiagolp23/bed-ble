@@ -10,6 +10,7 @@ Each tap must hit the key the recording tapped next (found by its bounds in the 
 lines from that tap to the next one are then appended to the log with timestamps shifted to now.
 State lives in $FAKE_DIR. FAKE_LOCKED=1: locked phone. FAKE_WRONG_UI=1: screen text disagrees with the bed.
 FAKE_SLOW_MS=n: the app's BedUi state lines come n ms later.
+FAKE_MODEL: ro.product.model (default SM-A065M, the A06; empty string = unreadable).
 """
 import json, os, re, sys, time
 
@@ -114,7 +115,9 @@ elif a[:2] == ["exec-out", "screencap"]:
     sys.stdout.write("PNG")
 elif a[:1] == ["shell"]:
     cmd = " ".join(a[1:])
-    if cmd.startswith("dumpsys window"):
+    if cmd.startswith("getprop ro.product.model"):
+        print(os.environ.get("FAKE_MODEL", "SM-A065M") + "\r")  # the recording is an A06 run (spec 020)
+    elif cmd.startswith("dumpsys window"):
         print(f"    isKeyguardShowing={'true' if os.environ.get('FAKE_LOCKED') else 'false'}\r")
     elif cmd.startswith("dumpsys package"):
         print("    versionName=0.1.29\r")
