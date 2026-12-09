@@ -119,3 +119,8 @@
 
 ## 2026-12-07 iter/018-test-gaps round 3
 - Prior blocker AC-87 (tests/controls.sh) is fixed: the missing 'd' is restored, so the core and app paths really are removed from the list. The new sed wrapper also fails the run when an in-place edit errors or changes nothing. Checked by reading only, not run.
+
+## 2026-12-09 iter/020-a06-ghost-touch round 1
+- smoke.sh `untouched` only checks that state.json is missing. fake-adb writes that file on launch and tap, so a regression that ran `adb install`, `pm grant` or `force-stop` before refusing would still pass. AC-110 says nothing may be installed either.
+- The guard only refuses models matching `SM-A065*`. If the same A06 ever reports a different model string (another regional variant, for example), it would get through. A-60 was measured on one phone, so that is acceptable for now.
+- The guard runs before the keyguard check, so a locked A06 is refused with the ghost-touch message rather than the locked message. Both exit 2, and that order matches the spec.
