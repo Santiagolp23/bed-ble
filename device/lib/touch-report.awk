@@ -30,10 +30,6 @@ END {
   }
   if (!nt) for (i = 1; i <= nb; i++) touch[++nt] = btn[i]
   printf "physical touches on the glass (getevent; injected test touches do not show [assumption A-74]): %d during the run\n", nt
-  if (failed + 0 > 0 && !nf) {
-    print "  the failed tests are not in testrunner-monotonic.txt: touches cannot be placed next to them"
-    exit
-  }
   for (f = 1; f <= nf; f++) {
     end = (fname[f] in fin) ? fin[fname[f]] : ftime[f]
     lo = fstart[f] - win; hi = end + win; list = ""; k = 0
@@ -41,4 +37,6 @@ END {
     if (k) printf "  near FAIL %s: %d physical touch(es), at (from the failure):%s\n", fname[f], k, list
     else printf "  near FAIL %s: no physical touch from %d s before it started to %d s after it ended\n", fname[f], win, win
   }
+  # Some failures can be missing (logcat buffer rotated, runner cut short): say so, never drop them silently.
+  if (failed + 0 > nf) printf "  %d failed test(s) not in testrunner-monotonic.txt: their touches cannot be placed\n", failed - nf
 }
