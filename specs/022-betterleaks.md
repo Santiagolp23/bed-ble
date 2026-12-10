@@ -48,7 +48,7 @@
 | H-10 | the build edit changes something besides signing (what the app sends to the bed) | only the signing block and its helper change; no change in `core/src` or `app/src`; device-sim suite on the A06 (hub) before your reinstall | `tests/signing-build.sh` H-10 |
 | H-11 | without the key a build gets signed with some other key and a phone runs an unexpected APK | APK packaging fails with "bed signing key missing"; key backed up in `/mnt/shared/handoff/bed-signing/` | `tests/signing-build.sh` H-11 |
 
-Signed by the owner: pending
+Signed by the owner: Santiago, 2026-12-10 (via hub chat) · table 31f154ee
 
 ## 5. Assumptions
 - A-70 ✅ betterleaks 1.10.1 reads gitleaks configs passed with `--config` and never auto-loads `.gitleaks.toml`
