@@ -120,6 +120,14 @@
 ## 2026-12-07 iter/018-test-gaps round 3
 - Prior blocker AC-87 (tests/controls.sh) is fixed: the missing 'd' is restored, so the core and app paths really are removed from the list. The new sed wrapper also fails the run when an in-place edit errors or changes nothing. Checked by reading only, not run.
 
+## 2026-12-08 iter/019-parar-arrives round 1
+- PararDelivery.attempt: when STOP and all-massage-off are accepted in the last ~105 ms, the closing STOP is scheduled at deadline-1 ms. A handler running 1 ms late lets it expire, so the screen shows "PARAR no llegó" although the two frames that matter were accepted (AC-91 edge; errs on the safe side).
+- sim SimLink.setForeground(true) reconnects after 300 ms even during a longer dropLink/drop_ms fault, so pressing Home and coming back in hub test C1 ends the simulated drop early (simulator only).
+- BedScreen hides msg_send_failed while pararNotArrived but does not clear it, so an old "No se pudo enviar la orden. Se detuvo todo." can reappear once PARAR arrives.
+
+## 2026-12-08 iter/019-parar-arrives round 3
+- tests/controls.sh:133: fixture number changed from 019 to 899 because the real specs/019-parar-arrives.md now collides with the generated specs/019-x.md; the assertion (red, "in the fast lane") is unchanged and the test is not weakened.
+
 ## 2026-12-09 iter/020-a06-ghost-touch round 1
 - smoke.sh `untouched` only checks that state.json is missing. fake-adb writes that file on launch and tap, so a regression that ran `adb install`, `pm grant` or `force-stop` before refusing would still pass. AC-110 says nothing may be installed either.
 - The guard only refuses models matching `SM-A065*`. If the same A06 ever reports a different model string (another regional variant, for example), it would get through. A-60 was measured on one phone, so that is acceptable for now.
@@ -140,3 +148,13 @@
 ## 2026-12-10 iter/022-betterleaks round 3
 - tests/secret-scan.sh: the cleanup `git rm --cached -f app/x.gradle gradle.properties` aborts when one of the two paths is not tracked, so the index is not cleared. It still works because the next `git add -A` stages the deletion, but the line does nothing on both iterations.
 - review-notes.md round-2 entry: its second bullet contradicts itself ('misses ... storePassword('x')' followed by 'Actually `(` is covered').
+
+## 2026-12-10 iter/019-parar-arrives round 1
+- BedViewModel.onLinkState: on CONNECTED, remote.onConnected(true) sends the remembered PARAR first, which calls onAllOff → shown.onAllOff(). Right after, massage.reset() and newMassageState() run and wipe that 'off' prediction. So after a PARAR that arrives on reconnect, the screen shows 'unknown' until the bed answers, not 'Apagado'. Not wrong, but the prediction is lost.
+- PararDelivery.linkLost schedules its expiry with the scheduler's uptime, but deadline is measured on elapsedRealtime. If the phone sleeps, the timer fires late and 'PARAR no llegó' can switch on later than 10 s. Any attempt still checks `expired` against the elapsed clock, so nothing is sent after the 10 s.
+- BedController.sendFrame turns StopRequested into stopNow(), and while PARAR is pending mayMove refuses every frame but PARAR's own. If any future path calls stopNow/send while PARAR is pending, the two would call each other without end. No current path does (cancel, press and add are guarded), but it is fragile.
+- A massage key whose WriteRetry is under way when PARAR is touched now gets StopRequested, then stopNow sends a plain STOP before PARAR's own sequence. Harmless, just one extra STOP frame.
+
+## 2026-12-10 iter/019-parar-arrives round 2
+- tests/signing-build.sh: H-10 now runs only when the current branch name matches iter/022-*. That check belongs to spec 022 alone, so limiting it to that branch is right. Because the gate is the branch name, it is also skipped on a detached HEAD (CI) or on a renamed 022 branch, but nothing still relies on it there now that 022 is merged.
+- There were no round-1 blockers to re-check. The fix only changed the test-script scoping and appended review notes, and neither adds a new blocker.

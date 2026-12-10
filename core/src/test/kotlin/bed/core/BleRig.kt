@@ -60,13 +60,24 @@ class FakeLooper : BleQueue, Scheduler {
 }
 
 /** [BedRemote] with the production write retry on a [FakeLooper], and fingers that touch keys like the app's screen does. */
-class RemoteRig(timing: Timing = Timing()) {
+class RemoteRig(timing: Timing = Timing(), connected: Boolean = true) {
     val looper = FakeLooper()
-    var ready = true
+    var ready = connected // connected = false: the app just opened (spec 019)
     var screenOn = true
 
     /** The Bluetooth stack refuses writes until this time ("busy"). */
     var refuseUntil = 0L
+
+    /** It also refuses these frames (spec 019). */
+    var refuseIf: (hex: String) -> Boolean = { false }
+
+    /** How far the clock that counts phone sleep is ahead of the looper's (spec 019). */
+    var elapsedAhead = 0L
+
+    /** What the screen was told, with its time (spec 019): "PARAR no llegó" on / off, massage all off, a key sent. */
+    val notArrived = mutableListOf<Pair<Long, Boolean>>()
+    val allOff = mutableListOf<Long>()
+    val pressed = mutableListOf<Pair<Long, BedCommand>>()
 
     /** Frames that reached the bed. */
     val sent = mutableListOf<Pair<Long, String>>()
@@ -77,23 +88,28 @@ class RemoteRig(timing: Timing = Timing()) {
     var onEvent: (ControllerEvent) -> Unit = {}
 
     private val retry = WriteRetry(mayMove = { remote.mayMove(it) }, sleep = looper::sleep)
+    private val sink = FrameSink { f ->
+        if (!ready) throw IOException("not connected")
+        retry.send(f) { write(it.toHex()) }
+    }
     val remote: BedRemote = BedRemote(
         queue = looper,
         scheduler = looper,
-        sink = FrameSink { f ->
-            if (!ready) throw IOException("not connected")
-            retry.send(f) { write(it.toHex()) }
-        },
+        sink = sink,
         ready = { ready },
         screenOn = { screenOn },
         timing = timing,
         onEvent = { onEvent(it) },
+        onPressed = { pressed += looper.now() to it },
+        onAllOff = { allOff += looper.now() },
+        elapsed = { looper.now() + elapsedAhead },
+        onNotArrived = { notArrived += looper.now() to it },
     )
 
-    init { remote.onConnected(true) }
+    init { if (connected) remote.onConnected(true) }
 
     private fun write(hex: String): Boolean {
-        val ok = looper.now() >= refuseUntil
+        val ok = looper.now() >= refuseUntil && !refuseIf(hex)
         onAttempt(hex, ok)
         if (!ok) return false
         sent += looper.now() to hex
@@ -139,6 +155,9 @@ class RemoteRig(timing: Timing = Timing()) {
     /** BLE thread: the link drops / comes back. */
     fun drop() = looper.post { ready = false; remote.linkLost(); remote.onConnected(false) }
     fun reconnect() = looper.post { ready = true; remote.onConnected(true) }
+
+    /** BLE thread: a status query, not asking [BedRemote.busy] first, so only the write itself can say no. */
+    fun query() = looper.post { runCatching { sink.send(Frames.bytes(Frames.STATUS_QUERY)) } }
 }
 
 fun moves(hex: String): Boolean = isMotorFrame(hex) || PRESETS.any { it.hex.lowercase() == hex }

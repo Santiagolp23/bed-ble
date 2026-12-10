@@ -19,7 +19,8 @@
 #     dev.santi.bed.sim.TextFitSelfTest 5 s   the "cut label" check catches a label cut on purpose
 #     dev.santi.bed.sim.MultiHoldTest  ~4 min  two motor keys at once (spec 013): all 28 pairs, release one, PARAR/preset/3rd finger, 60 s cap
 #     dev.santi.bed.sim.PararWinsTest  ~40 s  PARAR against a key/preset queued behind a stalled write, and a link drop mid-hold (spec 017)
-#   Everything: about 17 minutes. summary.txt lists the MEASURE lines (worst cases) and [assumption] WARN lines. Animations are turned off during the run and restored after.
+#     dev.santi.bed.sim.PararArrivesSimTest ~1.5 min  PARAR with no link, busy link, expiry, massage, third finger (spec 019)
+#   Everything: about 19 minutes. summary.txt lists the MEASURE lines (worst cases) and [assumption] WARN lines. Animations are turned off during the run and restored after.
 #
 # Records the screen (3-minute segments, adb screenrecord's limit) and pulls videos, logcat, the raw
 # instrumentation output and a JUnit XML into /d/exchange/bed/device-proof/<version>-sim/<date-time>[-<classes>]/.

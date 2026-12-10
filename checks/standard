@@ -43,6 +43,7 @@ if [[ $STACK == *android* ]]; then
   step "gradle: real+sim APKs, sim on-device suite, lint, unit tests" "$ROOT/checks/lib/gradle.sh" \
     assembleRealDebug assembleSimDebug assembleSimDebugAndroidTest lintRealDebug lintSimDebug   :core:test testRealDebugUnitTest testSimDebugUnitTest
   step "apk: permissions are exactly the allowed ones" "$ROOT/checks/lib/apk-permissions.sh"
+  step "apk: the simulator's link faults are not in the real one" "$ROOT/checks/lib/sim-only.sh"
   step "real-bed smoke script vs fake adb (real A06 capture)" "$ROOT/device/test/smoke.sh"
   step "sim scripts vs fake adb" "$ROOT/device/test/sim-smoke.sh"
 fi

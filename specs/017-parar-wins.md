@@ -27,11 +27,11 @@
 | preset under a finger that was down before the stop (fires on lift) | preset travels after PARAR | dropped |
 | motor/preset frame in the write retry loop (6 tries, 15 ms apart: `BleLink`) | retried after PARAR | retry ends, STOP goes out |
 | key touched before the (re)connection completed, still queued | could run once connected | dropped |
-| massage or light key queued the same way | sent late | unchanged |
+| massage or light key queued the same way | sent late | unchanged (spec 019 AC-95: PARAR now drops the massage ones) |
 | status query `00b0` (timers) | may be sent late | unchanged (reads only) |
 | STOP after a one-shot or PARAR (timer) | dropped by any later stop or press | unchanged |
 
-Nothing is stored to be sent on reconnect.
+Nothing is stored to be sent on reconnect, except PARAR itself for 10 s (changed by spec 019, AC-89).
 
 ## 3. Risk lane
 - [x] **Fast lane** (reversible, no money/auth/personal data). Review forced.
@@ -56,7 +56,7 @@ Lifting a finger is not a stop. **Fresh press** = a finger that went down after 
 
 ### AC-76: A stop ends a retry
 - **GIVEN** a motor or preset frame being retried **WHEN** a stop comes **THEN** that frame is never written; STOP is.
-  STOP, massage and light frames keep all their tries.
+  STOP, massage and light frames keep all their tries (spec 019 AC-95: a massage frame does not survive PARAR).
 
 ### AC-77: What stays
 - A fresh press after a stop works, even while the stop is still queued or the old finger is still down.

@@ -39,7 +39,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -293,7 +296,7 @@ fun Led(label: String, lit: Boolean, modifier: Modifier = Modifier) {
 
 /** The big red STOP. Always enabled; fires on finger down. */
 @Composable
-fun StopButton(text: String, onStop: () -> Unit, modifier: Modifier = Modifier, description: String? = null) {
+fun StopButton(text: String, onStop: () -> Unit, modifier: Modifier = Modifier, description: String? = null, notice: String? = null) {
     val stop by rememberUpdatedState(onStop)
     Box(
         modifier
@@ -303,11 +306,35 @@ fun StopButton(text: String, onStop: () -> Unit, modifier: Modifier = Modifier, 
             .semantics {
                 role = Role.Button
                 if (description != null) contentDescription = description
+                if (notice != null) {
+                    stateDescription = notice
+                    liveRegion = LiveRegionMode.Assertive // TalkBack reads it out at once
+                }
             }
             .pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); stop() } },
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        if (notice == null) {
+            Text(text, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        } else {
+            StopNotice(text, notice)
+        }
+    }
+}
+
+/**
+ * PARAR with a notice under it (spec 019 AC-92). Inside the key because there is no free room on the A06: anywhere else it
+ * would move the keys under the fingers. Sizes in dp: at font 1.3 the two lines would not fit in the key.
+ */
+@Composable
+private fun StopNotice(text: String, notice: String) = with(LocalDensity.current) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(text, color = Color.White, fontSize = 26.dp.toSp(), lineHeight = 30.dp.toSp(), fontWeight = FontWeight.Bold)
+        Text(
+            notice,
+            Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White).padding(horizontal = 14.dp, vertical = 2.dp).testTag("parar_not_arrived"),
+            color = Color(0xFFB71C1C), fontSize = 20.dp.toSp(), lineHeight = 24.dp.toSp(), fontWeight = FontWeight.Bold, maxLines = 1,
+        )
     }
 }
 
