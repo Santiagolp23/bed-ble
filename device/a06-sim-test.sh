@@ -23,7 +23,7 @@
 #   Everything: about 19 minutes. summary.txt lists the MEASURE lines (worst cases) and [assumption] WARN lines. Animations are turned off during the run and restored after.
 #
 # Records the screen (3-minute segments, adb screenrecord's limit) and pulls videos, logcat, the raw
-# instrumentation output and a JUnit XML into /d/exchange/bed/device-proof/<version>-sim/<date-time>[-<classes>]/.
+# instrumentation output, a JUnit XML and the phone's real touches (getevent.txt, spec 023) into /d/exchange/bed/device-proof/<version>-sim/<date-time>[-<classes>]/.
 # Env: ADB (default "/c/Program Files/platform-tools/adb.exe"), OUT_ROOT (default /d/exchange/bed/device-proof).
 # Exit: 0 PASS, 1 FAIL, 2 refused (locked phone, no phone, missing APK), 3 ABORTADA: a known system pop-up kept the
 # focus after BACK x3 with the app alive and no crash (specs 015, 016), so the run says nothing about the app. Any doubt
@@ -86,6 +86,7 @@ NIGHT_WAS=$(sh_ cmd uimode night | sed -n 's/^Night mode: \([a-z_]*\).*/\1/p')
 REC_PID=$!
 cleanup() {
   kill "$REC_PID" 2>/dev/null; sh_ pkill -INT screenrecord >/dev/null 2>&1; restore_anim
+  [[ -n ${GE_PID:-} ]] && { sh_ pkill -INT getevent >/dev/null 2>&1; sleep 1; kill "$GE_PID" 2>/dev/null; GE_PID=""; }
   [[ -n $FONT_WAS && $FONT_WAS != null ]] && sh_ settings put system font_scale "$FONT_WAS"  # ScreenTest changes it
   [[ -n $NIGHT_WAS ]] && sh_ cmd uimode night "$NIGHT_WAS" >/dev/null  # SystemBarsTest changes it
 }
@@ -106,6 +107,10 @@ case $RC in
 esac
 
 echo "== running the on-device suite (${CLASS:-all classes, about 8 minutes})"
+# Spec 023 AC-124: real finger touches during the run (the kernel's events; injected test touches never show, A-74).
+# -tt: a terminal, so getevent writes each line at once and the pkill in cleanup loses none (A-75).
+adb shell -tt getevent -lt > "$OUT/getevent.txt" 2> "$OUT/getevent.err" &
+GE_PID=$!
 ARGS=(-w -r)
 [[ -n $CLASS ]] && ARGS+=(-e class "$CLASS")
 adb shell am instrument "${ARGS[@]}" "$RUNNER" | tr -d '\r' | tee "$OUT/instrument-raw.txt" |
@@ -113,6 +118,7 @@ adb shell am instrument "${ARGS[@]}" "$RUNNER" | tr -d '\r' | tee "$OUT/instrume
        /^INSTRUMENTATION_STATUS_CODE: / { c = $2 + 0; if (c == 0) print "  ok   " t; else if (c < 0) print "  FAIL " t; fflush() }'
 cleanup; trap - EXIT; sleep 3
 adb logcat -d -v epoch -s BedSim:I BedUi:I BedNotify:I BedProof:I TestRunner:I > "$OUT/logcat.txt" 2>/dev/null
+adb logcat -d -v monotonic -s TestRunner:I > "$OUT/testrunner-monotonic.txt" 2>/dev/null  # getevent's clock (A-71, A-73)
 sh_ logcat -d -b crash,system,events > "$OUT/crash-log.txt"
 adb pull "$FG_DIR" "$(winpath "$OUT")" >/dev/null 2>&1; sh_ rm -rf "$FG_DIR" >/dev/null
 for f in $(sh_ ls /sdcard/ | grep '^bed-sim-[0-9]*\.mp4$'); do adb pull "/sdcard/$f" "$(winpath "$OUT/$f")" >/dev/null 2>&1; sh_ rm "/sdcard/$f"; done
@@ -130,6 +136,9 @@ for f in $(sh_ ls /sdcard/ | grep '^bed-sim-[0-9]*\.mp4$'); do adb pull "/sdcard
     grep -E 'BedProof *: (MEASURE|WARN)' "$OUT/logcat.txt" | sed -E 's/^.*BedProof *: /  /'
   fi
 } > "$OUT/summary.txt"
+# Spec 023 AC-125, AC-126: physical touches near each failed test (informs; never changes the result).
+NF=$(sed -n 's/^tests: .* failed: \([0-9]*\) .*/\1/p' "$OUT/summary.txt")
+awk -v win=2 -v failed="${NF:-0}" -f "$here/lib/touch-report.awk" "$OUT/testrunner-monotonic.txt" "$OUT/getevent.txt" >> "$OUT/summary.txt"
 # The app's own crash or ANR during the run, if any.
 CRASH=$(focus_crash < "$OUT/crash-log.txt")
 [[ -n $CRASH ]] && { sed '/^RESULT: /d' "$OUT/summary.txt"; echo "crash in the app's log: $CRASH"; grep '^RESULT: ' "$OUT/summary.txt"; } > "$OUT/summary.tmp" &&

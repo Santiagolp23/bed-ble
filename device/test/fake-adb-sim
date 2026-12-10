@@ -26,7 +26,15 @@ Spec 016 (AC-71..73):
     `logcat -c` does not clear events, like on Android). Clears go to $FAKE_DIR/clears.log.
   FAKE_CUT=1: `am instrument` output stops after the first passed test, with no INSTRUMENTATION_CODE (cable pulled).
   FAKE_ABORT=1 with FAKE_INSTRUMENT=fail: the tests that failed in fixtures/instrument-fail.txt, then the abort.
-  $FAKE_DIR/order.log: dumpsys, pidof, crashlog, screencap, KEYCODE_* and instrument, in the order they were asked."""
+  $FAKE_DIR/order.log: dumpsys, pidof, crashlog, screencap, KEYCODE_* and instrument, in the order they were asked.
+Spec 023 (AC-124..126):
+  `shell -tt getevent -lt` prints one device header, then a finger down/up per FAKE_TOUCHES value (seconds from the
+    failure, comma-separated; default none). Layout from AOSP getevent.c's printf, NOT a capture (spec 023, unconfirmed).
+    FAKE_GETEVENT=empty: getevent prints nothing (a broken recording). Calls go to $FAKE_DIR/getevent.log.
+  `shell pkill ...` is appended to $FAKE_DIR/pkill.log.
+  With FAKE_INSTRUMENT=fail, `am instrument` also logs TestRunner started/failed/finished for one failed test
+    (FAIL_NAME; the real test name and layout of fixtures/a06-sim-v0.1.40-logcat.txt) unless FAKE_TESTRUNNER=none.
+  `logcat -v monotonic` prints the same lines with epoch - MONO seconds (layout not captured, spec 023)."""
 import os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -35,8 +43,26 @@ D = os.environ["FAKE_DIR"]
 LOG = os.path.join(D, "log")
 
 
-def logline(t, tag, msg, pid=19970, tid=20005):
-    return f"{t:>23.3f} {pid:5d} {tid:5d} I {tag:<8}: {msg}\r\n"
+def logline(t, tag, msg, pid=19970, tid=20005, level="I"):
+    return f"{t:>23.3f} {pid:5d} {tid:5d} {level} {tag:<8}: {msg}\r\n"
+
+
+MONO = 1796000000.0  # epoch - monotonic, for `logcat -v monotonic` and getevent (spec 023)
+FAIL_NAME = "hold[B1 AC-34 hold FOOT_UP 15s](dev.santi.bed.sim.HoldTest)"
+FAIL_T = 1796186095.0  # epoch of the fake failure; the test ran 15 s before it
+
+
+def getevent():
+    if os.environ.get("FAKE_GETEVENT") == "empty":
+        return ""
+    out = 'add device 1: /dev/input/event3\r\n  name:     "sec_touchscreen"\r\n'
+    for i, x in enumerate(v for v in os.environ.get("FAKE_TOUCHES", "").split(",") if v):
+        t = FAIL_T - MONO + float(x)
+        for dt, code, val in ((0, "ABS_MT_TRACKING_ID", f"{0x1a + i:08x}"), (0, "BTN_TOUCH", "DOWN"),
+                              (0.08, "ABS_MT_TRACKING_ID", "ffffffff"), (0.08, "BTN_TOUCH", "UP")):
+            sec = t + dt
+            out += f"[{int(sec):8d}.{round((sec % 1) * 1e6):06d}] /dev/input/event3: EV_ABS       {code:<20} {val}\r\n"
+    return out
 
 
 # Guard: the generated layout must equal the real capture's, byte for byte.
@@ -176,7 +202,10 @@ def logcat(args):
         sys.stdout.write(crash_log())
     elif "-d" in args:
         open(LOG, "a").close()
-        sys.stdout.write(open(LOG, newline="").read())
+        text = open(LOG, newline="").read()
+        if "monotonic" in args:
+            text = re.sub(r"^( *)(\d+\.\d{3})", lambda m: f"{float(m.group(2)) - MONO:>{len(m.group(0))}.3f}", text, flags=re.M)
+        sys.stdout.write(text)
     else:
         open(os.path.join(D, "FOLLOWED_LOGCAT"), "w").write("a follow-mode logcat was started\n")  # must not happen in a06-sim-test
         open(LOG, "a").close()
@@ -185,6 +214,7 @@ def logcat(args):
 
 a = sys.argv[1:]
 cmd = " ".join(a[1:]) if a[:1] == ["shell"] else ""
+cmd = re.sub(r"^(-t+ )+", "", cmd)  # `shell -tt getevent ...`
 if a[:1] == ["get-state"]:
     print("device")
 elif a[:1] == ["install"]:
@@ -230,9 +260,18 @@ elif cmd.startswith("input keyevent"):
 elif cmd.startswith("am start"):
     note("am.log", cmd)
     print("Starting: Intent { act=android.intent.action.MAIN cmp=dev.santi.bed.sim/dev.santi.bed.MainActivity }\r")
+elif cmd.startswith("getevent"):
+    note("getevent.log", " ".join(a[1:]))
+    sys.stdout.write(getevent())
+elif cmd.startswith("pkill"):
+    note("pkill.log", cmd)
 elif cmd.startswith("am instrument"):
     note("instrument.log", cmd)
     note("order.log", "instrument")
+    if os.environ.get("FAKE_INSTRUMENT") == "fail" and os.environ.get("FAKE_TESTRUNNER") != "none":
+        append([logline(FAIL_T - 15, "TestRunner", f"started: {FAIL_NAME}", 29718, 29744),
+                logline(FAIL_T, "TestRunner", f"failed: {FAIL_NAME}", 29718, 29744, "E"),
+                logline(FAIL_T + 0.005, "TestRunner", f"finished: {FAIL_NAME}", 29718, 29744)])
     append([logline(1796186100.123, "BedProof", "MEASURE release->STOP n=24 worst=9 median=4 frames_after=0 limit=100")])
     if os.environ.get("FAKE_ABORT"):
         append([logline(1796186101.456, "BedProof", "FOCUS-ABORT foco robado por SearcleTip")])

@@ -85,6 +85,28 @@ yes_ "AC-68 FOCUS-ABORT: summary.txt STARTS with the ABORTADA reason" \
   '[[ $(head -1 "$T"/fabort/out/0.1.40-sim/*/summary.txt 2>/dev/null) == "ABORTADA: foco robado por SearcleTip"* ]]' fabort
 yes_ "AC-68 FOCUS-ABORT: the runner crash is labelled as the guard, not a crash" \
   'grep -q "ended by the focus guard on purpose" "$T"/fabort/out/0.1.40-sim/*/summary.txt && ! grep -q "crashed or was cut short" "$T"/fabort/out/0.1.40-sim/*/summary.txt' fabort
+# Spec 023: physical touches (fake getevent in AOSP's layout, not a capture; fake failure at FAKE_TOUCHES=0).
+sum_() { cat "$T"/$1/out/0.1.40-sim/*/summary.txt 2>/dev/null; }
+check "AC-124 touches recorded: a passing run still passes" "$(FAKE_TOUCHES=1 sim tpass)" 0 tpass
+yes_ "AC-124 getevent -lt runs through a terminal (adb shell -tt) into getevent.txt" \
+  'grep -qx -- "-tt getevent -lt" "$T/tpass/getevent.log" && grep -q "add device" "$T"/tpass/out/0.1.40-sim/*/getevent.txt' tpass
+yes_ "AC-124 getevent is stopped on the phone at the end" 'grep -q "pkill -INT getevent" "$T/tpass/pkill.log"' tpass
+yes_ "AC-124 the monotonic TestRunner log is saved" '[[ -e $(ls "$T"/tpass/out/0.1.40-sim/*/testrunner-monotonic.txt) ]]' tpass
+yes_ "AC-125 a run with no failure counts the run's touches" \
+  'grep -q "^physical touches on the glass .*: 1 during the run$" <(sum_ tpass) && ! grep -q "near FAIL" <(sum_ tpass)' tpass
+check "AC-125 touches near a failure: still FAIL" "$(FAKE_INSTRUMENT=fail FAKE_TOUCHES=-1.5,0.4,-30 sim tnear)" 1 tnear
+yes_ "AC-125 the two touches within 2 s are listed with their time from the failure; the one 30 s before is not" \
+  'grep -qF "near FAIL hold[B1 AC-34 hold FOOT_UP 15s](dev.santi.bed.sim.HoldTest): 2 physical touch(es), at (from the failure): -1.50 s +0.40 s" <(sum_ tnear)' tnear
+yes_ "AC-125 the run's total counts all three" 'grep -q ": 3 during the run$" <(sum_ tnear)' tnear
+yes_ "AC-125 touches 2.5 s after the end are outside the window" \
+  '[[ $(FAKE_INSTRUMENT=fail FAKE_TOUCHES=2.5 sim tfar) == 1 ]] && grep -q "near FAIL .*: no physical touch from 2 s before it started to 2 s after it ended" <(sum_ tfar)' tfar
+yes_ "AC-125 a touch 14 s before the failure (inside the 15 s test) is listed" \
+  '[[ $(FAKE_INSTRUMENT=fail FAKE_TOUCHES=-14 sim tin) == 1 ]] && grep -qF "1 physical touch(es), at (from the failure): -14.00 s" <(sum_ tin)' tin
+yes_ "AC-126 getevent printed nothing: NOT RECORDED, never 0 touches" \
+  '[[ $(FAKE_INSTRUMENT=fail FAKE_GETEVENT=empty sim tnone) == 1 ]] && grep -q "^physical touches: NOT RECORDED" <(sum_ tnone) && ! grep -q "during the run" <(sum_ tnone)' tnone
+yes_ "AC-126 failures missing from the monotonic log: cannot be placed" \
+  '[[ $(FAKE_INSTRUMENT=fail FAKE_TESTRUNNER=none FAKE_TOUCHES=0 sim tlost) == 1 ]] && grep -q "touches cannot be placed" <(sum_ tlost) && ! grep -q "near FAIL" <(sum_ tlost)' tlost
+yes_ "AC-126 the result line is unchanged by the touch report" '[[ $(sum_ tnear | grep -c "^RESULT: FAIL$") == 1 ]]' tnear
 # Spec 016 AC-71..AC-73 (FAIL or ABORTADA) are in their own file.
 bash device/test/guard-smoke.sh || FAILED=1
 exit $FAILED
