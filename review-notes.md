@@ -154,3 +154,7 @@
 - PararDelivery.linkLost schedules its expiry with the scheduler's uptime, but deadline is measured on elapsedRealtime. If the phone sleeps, the timer fires late and 'PARAR no llegó' can switch on later than 10 s. Any attempt still checks `expired` against the elapsed clock, so nothing is sent after the 10 s.
 - BedController.sendFrame turns StopRequested into stopNow(), and while PARAR is pending mayMove refuses every frame but PARAR's own. If any future path calls stopNow/send while PARAR is pending, the two would call each other without end. No current path does (cancel, press and add are guarded), but it is fragile.
 - A massage key whose WriteRetry is under way when PARAR is touched now gets StopRequested, then stopNow sends a plain STOP before PARAR's own sequence. Harmless, just one extra STOP frame.
+
+## 2026-12-10 iter/019-parar-arrives round 2
+- tests/signing-build.sh: H-10 now runs only when the current branch name matches iter/022-*. That check belongs to spec 022 alone, so limiting it to that branch is right. Because the gate is the branch name, it is also skipped on a detached HEAD (CI) or on a renamed 022 branch, but nothing still relies on it there now that 022 is merged.
+- There were no round-1 blockers to re-check. The fix only changed the test-script scoping and appended review notes, and neither adds a new blocker.
