@@ -21,7 +21,8 @@
 - **Out**: app code; `~/dev/bed-remote` and its GitHub repo.
 
 ## 3. Risk lane
-- [x] **Fast lane** (no money/auth/personal data; checks, docs, build signing; the key change is one reinstall).
+- [x] **Physical lane**: `app/build.gradle.kts` is a control path (`proof/target.md`). Only its signing changes; the
+  hazards below need the owner's signature before `checks/fast` turns green.
 
 ## 4. Acceptance criteria
 ### AC-120: The hook blocks secrets and lets decoys through
@@ -40,6 +41,14 @@
 ### AC-123: The signing key and its passwords stay out of the repo
 - **GIVEN** a tracked keystore, or a Gradle file with a literal signing password **WHEN** `checks/fast` runs
   **THEN** it fails naming the file; a repo that reads the passwords from properties passes.
+
+## 5a. Hazards
+| id | hazard | mitigation | test |
+|---|---|---|---|
+| H-10 | the build edit changes something besides signing (what the app sends to the bed) | only the signing block and its helper change; no change in `core/src` or `app/src`; device-sim suite on the A06 (hub) before your reinstall | `tests/signing-build.sh` H-10 |
+| H-11 | without the key a build gets signed with some other key and a phone runs an unexpected APK | APK packaging fails with "bed signing key missing"; key backed up in `/mnt/shared/handoff/bed-signing/` | `tests/signing-build.sh` H-11 |
+
+Signed by the owner: pending
 
 ## 5. Assumptions
 - A-70 ✅ betterleaks 1.10.1 reads gitleaks configs passed with `--config` and never auto-loads `.gitleaks.toml`
