@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Blocks commits that contain secrets. Installed via: git config core.hooksPath <dir>/.githooks
+# Blocks commits that contain secrets (betterleaks, rules in .gitleaks.toml). Installed via: git config core.hooksPath <dir>/.githooks
 # Bypass for a known false positive: add it to .gitleaksignore (fingerprint), never --no-verify.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-"$HERE/checks/lib/ensure-gitleaks.sh" >/dev/null
-# Non-interactive shells may lack ~/.local/bin on PATH; a missing scanner must not read as "secret found".
-command -v gitleaks >/dev/null || PATH="$HOME/.local/bin:$PATH"
-command -v gitleaks >/dev/null || { echo "✗ gitleaks is not installed (checks/lib/ensure-gitleaks.sh); commit blocked." >&2; exit 1; }
+# Runs exactly the pinned, checksum-verified binary the ensure script returns (never some other one on PATH).
+# A missing scanner must not read as "secret found".
+BL=$("$HERE/checks/lib/ensure-betterleaks.sh") || BL=""
+[[ -n $BL && -x $BL ]] || { echo "✗ betterleaks is not installed (pinned version; checks/lib/ensure-betterleaks.sh failed); commit blocked." >&2; exit 1; }
+# betterleaks v1 ignores an in-repo config unless it is passed explicitly. Validation against provider APIs stays off.
 CFG=(); [[ -f "$HERE/.gitleaks.toml" ]] && CFG=(--config "$HERE/.gitleaks.toml")
-if ! gitleaks git --pre-commit --staged --redact -v --no-banner --exit-code 1 "${CFG[@]}" .; then
-  echo "✗ gitleaks found a secret in staged changes. Remove it, rotate it if it was real, re-stage." >&2
+if ! "$BL" git --pre-commit --staged --redact -v --no-banner --exit-code 1 "${CFG[@]}" .; then
+  echo "✗ betterleaks found a secret in staged changes. Remove it, rotate it if it was real, re-stage." >&2
   exit 1
 fi

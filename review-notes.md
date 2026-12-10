@@ -124,3 +124,19 @@
 - smoke.sh `untouched` only checks that state.json is missing. fake-adb writes that file on launch and tap, so a regression that ran `adb install`, `pm grant` or `force-stop` before refusing would still pass. AC-110 says nothing may be installed either.
 - The guard only refuses models matching `SM-A065*`. If the same A06 ever reports a different model string (another regional variant, for example), it would get through. A-60 was measured on one phone, so that is acceptable for now.
 - The guard runs before the keyguard check, so a locked A06 is refused with the ghost-touch message rather than the locked message. Both exit 2, and that order matches the spec.
+
+## 2026-12-10 iter/022-betterleaks round 1
+- checks/lib/no-signing-secrets.sh only catches Kotlin-DSL `storePassword = "…"`. It misses Groovy `storePassword 'x'` / `storePassword "x"` (no `=` or `(`, or single quotes), and tracked `android.injected.signing.*password=` properties. The repo has no Groovy Gradle files today, so the gap is latent.
+- tests/secret-scan.sh sets BL=$(command -v betterleaks) with ~/.local/bin appended to the end of PATH. The history-scan check can therefore run a different betterleaks than the pinned one that ensure-betterleaks.sh returns; it should use that script's output.
+- tests/secret-scan.sh's 'another betterleaks on PATH is not used' case stubs ensure-betterleaks.sh to exit 1, so it proves the hook ignores PATH. It does not test that ensure-betterleaks.sh rejects an off-version binary.
+- ensure-betterleaks.sh matches `betterleaks version` output exactly to '1.10.1'. If the binary prints 'v1.10.1', every hook run re-downloads, which needs network on every commit.
+- Spec 022 hazards H-10/H-11 still say 'Signed by the owner: pending'. The physical lane needs that signature before merge.
+- The 'bed' signingConfig is left empty when the key is missing. AGP's validateSigning task may fail first with its own message instead of 'bed signing key missing'. tests/signing-build.sh H-11 would catch that.
+
+## 2026-12-10 iter/022-betterleaks round 2
+- tests/secret-scan.sh: the new loop's `git checkout -- app/build.gradle.kts` restores the file from the index, and the index still holds the literal keyPassword added by the case above. So both new 'signing guard refuses' cases return rc=1 even if the Groovy/injected-property regex is reverted. The tests are vacuous, though the guard itself does match both forms. The fix is to `git rm --cached`/reset build.gradle.kts to the clean version before the loop, and to grep the output for x.gradle or gradle.properties.
+- no-signing-secrets.sh still misses Groovy `storePassword = 'x'` written without whitespace before a parenthesis, such as `storePassword('x')`. Actually `(` is covered. It does miss `keyAlias`-style passwords held in other property names, such as a custom `releasePassword=`. This is latent, and no such file exists.
+
+## 2026-12-10 iter/022-betterleaks round 3
+- tests/secret-scan.sh: the cleanup `git rm --cached -f app/x.gradle gradle.properties` aborts when one of the two paths is not tracked, so the index is not cleared. It still works because the next `git add -A` stages the deletion, but the line does nothing on both iterations.
+- review-notes.md round-2 entry: its second bullet contradicts itself ('misses ... storePassword('x')' followed by 'Actually `(` is covered').
