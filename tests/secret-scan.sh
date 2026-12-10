@@ -11,8 +11,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck disable=SC2046
 unset $(git rev-parse --local-env-vars)
 export PATH="$PATH:$HOME/.local/bin"
-"$SRC/checks/lib/ensure-betterleaks.sh" >/dev/null || { echo "FAIL betterleaks not available"; exit 1; }
-BL=$(command -v betterleaks)
+BL=$("$SRC/checks/lib/ensure-betterleaks.sh") || { echo "FAIL betterleaks not available"; exit 1; }   # the pinned one
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export HOME="$T/home" GIT_CONFIG_NOSYSTEM=1; mkdir -p "$HOME"
 git config --global user.email t@t; git config --global user.name t; git config --global init.defaultBranch main
@@ -133,6 +132,13 @@ git -C "$S" rm -q --cached app/release.jks
 printf '    keyPassword = "%s"\n' "$(python3 -I -c 'import secrets;print(secrets.token_hex(8))')" >> "$S/app/build.gradle.kts"
 git -C "$S" add -A; "$S/checks/lib/no-signing-secrets.sh" > "$T/out" 2>&1; rc=$?
 ok "AC-123 signing guard refuses a literal signing password" '((rc == 1)) && grep -q "literal signing password" "$T/out"'
+for line in "    store%s '%s'" "android.injected.signing.store.%s=%s"; do
+  git -C "$S" checkout -q -- app/build.gradle.kts 2>/dev/null; printf "$line\n" Password "$(python3 -I -c 'import secrets;print(secrets.token_hex(8))')" > "$S/app/x.gradle"
+  [[ $line == android* ]] && mv "$S/app/x.gradle" "$S/gradle.properties"
+  git -C "$S" add -A; "$S/checks/lib/no-signing-secrets.sh" > "$T/out" 2>&1; rc=$?
+  ok "AC-123 signing guard refuses: ${line%%%*}…" '((rc == 1))'
+  git -C "$S" rm -q --cached -f app/x.gradle gradle.properties 2>/dev/null; rm -f "$S/app/x.gradle" "$S/gradle.properties"
+done
 ok "AC-123 this repo tracks no keystore and no literal signing password" '"$SRC/checks/lib/no-signing-secrets.sh" > "$T/out" 2>&1'
 
 # This file must pass the kit's own pre-commit (the generator splits every secret-shaped literal)
