@@ -23,8 +23,7 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified).
 - Flavors: `real` (BleLink) / `sim` (`app/src/sim`: SimLink + core `FakeBed`), chosen by `Links` per flavor. Link faults over adb: `SimFaults`.
 - `site/` download page; `checks/publish` copies the APK there and to `/mnt/shared/bed/` and (re)starts
   `preview-bed` on port 8740 → `http://pc:8740/`.
-- Signing: `keystore/debug.keystore` (public, password `android`), committed so updates install over
-  old ones. versionCode = git commit count.
+- Signing, versionCode: `DETAILS.md`.
 
 ## Run / check (tiers)
 - **fast** `checks/fast` (<20 s, offline): spec coverage, control paths, file length, core tests, copy sync.
@@ -37,7 +36,8 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified).
   Touches: `SystemTouch`.
   Exit 3 = ABORTADA (known pop-up kept focus after BACK x3); any doubt is FAIL (spec 016).
   Explore: `device/a06-hold.sh HEAD_UP 15`.
-- **real-bed smoke** (owner-approved): `device/a06-test.sh`, massage keys + light only, short.
+- **real-bed smoke** (owner-approved): `device/a06-test.sh`, massage keys + light only, short. NEVER from the A06
+  while it has ghost touches (script refuses; rule, override: `DETAILS.md`). Use the owner's Pixel.
 - `checks/publish` also copies `bed-sim.apk`, `bed-sim-test.apk` and the scripts there; refuses unless page = APK version
   (versionName = commit count at build: commit, build, publish).
 - Device fixtures: REAL captures only (spec 005).

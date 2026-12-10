@@ -127,3 +127,8 @@
 
 ## 2026-12-08 iter/019-parar-arrives round 3
 - tests/controls.sh:133: fixture number changed from 019 to 899 because the real specs/019-parar-arrives.md now collides with the generated specs/019-x.md; the assertion (red, "in the fast lane") is unchanged and the test is not weakened.
+
+## 2026-12-09 iter/020-a06-ghost-touch round 1
+- smoke.sh `untouched` only checks that state.json is missing. fake-adb writes that file on launch and tap, so a regression that ran `adb install`, `pm grant` or `force-stop` before refusing would still pass. AC-110 says nothing may be installed either.
+- The guard only refuses models matching `SM-A065*`. If the same A06 ever reports a different model string (another regional variant, for example), it would get through. A-60 was measured on one phone, so that is acceptable for now.
+- The guard runs before the keyguard check, so a locked A06 is refused with the ghost-touch message rather than the locked message. Both exit 2, and that order matches the spec.

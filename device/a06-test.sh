@@ -8,7 +8,8 @@
 # Never touches motor or preset keys (someone may be in the bed). Ends with massage off.
 # Env: ADB (default "/c/Program Files/platform-tools/adb.exe"), OUT_ROOT (default /d/exchange/bed/device-proof),
 #      P50_MAX_MS (default 400), STEP_WAIT_S (default 5), CONNECT_WAIT_S (default 45).
-# Exit: 0 PASS, 1 FAIL, 2 refused (phone locked / not connected / app never connected to the bed).
+# Exit: 0 PASS, 1 FAIL, 2 refused (phone locked / not connected / app never connected to the bed / the A06 (spec 020)).
+# Env BED_A06_RELISTEN_OK=1: allow the A06, only after a clean re-listen is recorded in proof/ (DETAILS.md).
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
 
@@ -42,6 +43,14 @@ ok() { echo "  ✓ $1"; }
 [[ -x "$ADB" || -n "$(command -v "$ADB" 2>/dev/null)" ]] || { echo "REFUSED: adb not found at $ADB"; exit 2; }
 [[ "$(adb get-state 2>/dev/null | tr -d '\r')" == device ]] || { echo "REFUSED: no phone on adb (adb get-state != device)"; exit 2; }
 [[ -f "$APK" ]] || { echo "REFUSED: APK not found: $APK"; exit 2; }
+# Spec 020 AC-110: never the real bed from the A06 while it has ghost touches (DETAILS.md). Model from 35 real hub runs:
+# SM-A065M [measured: n=35, device-proof/*/phone.txt, hub]. An unreadable model is a doubt: refused too.
+MODEL=$(sh_ getprop ro.product.model)
+if [[ ${BED_A06_RELISTEN_OK:-} != 1 && ( -z $MODEL || $MODEL == SM-A065* ) ]]; then
+  echo "REFUSED: phone '${MODEL:-unknown}' may be the A06, which has ghost touches: no real-bed run from it."
+  echo "  Use the owner's Pixel. Rule and override (only after a clean 20-min re-listen recorded in proof/): DETAILS.md"
+  exit 2
+fi
 sh_ input keyevent KEYCODE_WAKEUP >/dev/null
 sleep 1
 if sh_ dumpsys window | grep 'isKeyguardShowing=true' >/dev/null; then
