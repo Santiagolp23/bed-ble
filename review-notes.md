@@ -168,3 +168,7 @@
 - touch-report.awk uses FNR == NR. If testrunner-monotonic.txt is empty (the logcat dump failed), every getevent line is read as part of the first file, so the report says 'NOT RECORDED (getevent.txt lists no input device)' and blames getevent, which was fine. It does not show 0 touches, but it points at the wrong file.
 - fin[name] keeps only the last 'finished' time for a test name. If the same test name fails twice in one run, the first failure's window can stretch to the second run's end.
 - With bash's & and no job control, adb shell -tt starts with stdin from /dev/null. Whether adb keeps the PTY session open after stdin EOF (adb.exe on Windows) is still unconfirmed (A-75); the hub follow-up should check getevent.txt is not cut short.
+
+## 2026-12-10 iter/023-touch-evidence round 2
+- Prior blocker AC-126 at device/lib/touch-report.awk:33 is fixed. The check is now `failed > nf`, and the report prints how many failed tests cannot be placed, including when some other failures are placed. The tlost case (nf=0) still matches 'touches cannot be placed', and a new smoke test covers 37 failed with 1 logged.
+- checks/review now also treats device/test/ as a test directory for the fix-round gate. The comment says this matches checks/lib/spec-coverage.sh. It is a change to the review gate itself, not to the feature.
