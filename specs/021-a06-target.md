@@ -15,4 +15,4 @@
 |-----|--------|------------|------|
 | H-5 | a ghost touch on the A06 presses a motor key during a real-bed run | no real-bed run from the A06 until a clean 20-min re-listen is in `proof/`; `device/a06-test.sh` refuses on the A06 | `device/test/smoke.sh` AC-110 |
 
-Signed by the owner: pending
+Signed by the owner: Santiago, 2026-12-10, table 7b62acdc
