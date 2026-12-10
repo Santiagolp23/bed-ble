@@ -163,3 +163,8 @@
 - H-5 is signed in specs/021-a06-target.md, but the 'Hazards (signed by the owner)' list in proof/target.md (H-1…) doesn't include it; the rule text is there but the hazard ID isn't.
 - The spec says 'No code changes. Only proof/target.md changes', yet device/test/smoke.sh changed too. It is test-only: the adb-call log is stricter and the H-5 test names were updated. It weakens no check, since 'adb log empty' makes it fail if the log never gets written.
 - The smoke.sh adb wrapper logs only if $FAKE_DIR exists; it does for every run because of the mkdir on line 15. A new run name added without mkdir would give a blind log. That case fails loudly through the getprop check and is not silent.
+
+## 2026-12-10 iter/023-touch-evidence round 1
+- touch-report.awk uses FNR == NR. If testrunner-monotonic.txt is empty (the logcat dump failed), every getevent line is read as part of the first file, so the report says 'NOT RECORDED (getevent.txt lists no input device)' and blames getevent, which was fine. It does not show 0 touches, but it points at the wrong file.
+- fin[name] keeps only the last 'finished' time for a test name. If the same test name fails twice in one run, the first failure's window can stretch to the second run's end.
+- With bash's & and no job control, adb shell -tt starts with stdin from /dev/null. Whether adb keeps the PTY session open after stdin EOF (adb.exe on Windows) is still unconfirmed (A-75); the hub follow-up should check getevent.txt is not cut short.

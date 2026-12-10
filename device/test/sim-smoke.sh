@@ -106,6 +106,8 @@ yes_ "AC-126 getevent printed nothing: NOT RECORDED, never 0 touches" \
   '[[ $(FAKE_INSTRUMENT=fail FAKE_GETEVENT=empty sim tnone) == 1 ]] && grep -q "^physical touches: NOT RECORDED" <(sum_ tnone) && ! grep -q "during the run" <(sum_ tnone)' tnone
 yes_ "AC-126 failures missing from the monotonic log: cannot be placed" \
   '[[ $(FAKE_INSTRUMENT=fail FAKE_TESTRUNNER=none FAKE_TOUCHES=0 sim tlost) == 1 ]] && grep -q "touches cannot be placed" <(sum_ tlost) && ! grep -q "near FAIL" <(sum_ tlost)' tlost
+yes_ "B-1: AC-126 failed tests missing from the monotonic log are counted, even when others are placed (37 failed, 1 logged)" \
+  'grep -q "^  36 failed test(s) not in testrunner-monotonic.txt: their touches cannot be placed$" <(sum_ tnear)' tnear
 yes_ "AC-126 the result line is unchanged by the touch report" '[[ $(sum_ tnear | grep -c "^RESULT: FAIL$") == 1 ]]' tnear
 # Spec 016 AC-71..AC-73 (FAIL or ABORTADA) are in their own file.
 bash device/test/guard-smoke.sh || FAILED=1
