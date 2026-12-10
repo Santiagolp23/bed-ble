@@ -148,3 +148,9 @@
 ## 2026-12-10 iter/022-betterleaks round 3
 - tests/secret-scan.sh: the cleanup `git rm --cached -f app/x.gradle gradle.properties` aborts when one of the two paths is not tracked, so the index is not cleared. It still works because the next `git add -A` stages the deletion, but the line does nothing on both iterations.
 - review-notes.md round-2 entry: its second bullet contradicts itself ('misses ... storePassword('x')' followed by 'Actually `(` is covered').
+
+## 2026-12-10 iter/019-parar-arrives round 1
+- BedViewModel.onLinkState: on CONNECTED, remote.onConnected(true) sends the remembered PARAR first, which calls onAllOff → shown.onAllOff(). Right after, massage.reset() and newMassageState() run and wipe that 'off' prediction. So after a PARAR that arrives on reconnect, the screen shows 'unknown' until the bed answers, not 'Apagado'. Not wrong, but the prediction is lost.
+- PararDelivery.linkLost schedules its expiry with the scheduler's uptime, but deadline is measured on elapsedRealtime. If the phone sleeps, the timer fires late and 'PARAR no llegó' can switch on later than 10 s. Any attempt still checks `expired` against the elapsed clock, so nothing is sent after the 10 s.
+- BedController.sendFrame turns StopRequested into stopNow(), and while PARAR is pending mayMove refuses every frame but PARAR's own. If any future path calls stopNow/send while PARAR is pending, the two would call each other without end. No current path does (cancel, press and add are guarded), but it is fragile.
+- A massage key whose WriteRetry is under way when PARAR is touched now gets StopRequested, then stopNow sends a plain STOP before PARAR's own sequence. Harmless, just one extra STOP frame.
