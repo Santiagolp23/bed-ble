@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }   # gitleaks scans full history; mutation needs the diff base
+        with: { fetch-depth: 0 }   # betterleaks scans full history; mutation needs the diff base
       - uses: actions/setup-node@v4
         if: hashFiles('package-lock.json') != ''
         with: { node-version: 26, cache: npm }

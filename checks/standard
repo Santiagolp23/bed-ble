@@ -38,6 +38,7 @@ if [[ $STACK == *android* ]]; then
   [[ -n $(changed_src '^(checks|tests)/|^proof/target\.md$|^\.simulators$') ]] &&
     step "self-test of the controls (control paths, test guard, proof)" "$ROOT/tests/controls.sh"
   # Two flavors: real (Bluetooth) and sim (simulated bed); the sim's on-device suite is built here, run on the A06.
+  step "secret scan: fake secrets blocked, decoys pass (betterleaks, spec 022)" "$ROOT/tests/secret-scan.sh"
   step "gradle: real+sim APKs, sim on-device suite, lint, unit tests" "$ROOT/checks/lib/gradle.sh" \
     assembleRealDebug assembleSimDebug assembleSimDebugAndroidTest lintRealDebug lintSimDebug   :core:test testRealDebugUnitTest testSimDebugUnitTest
   step "apk: permissions are exactly the allowed ones" "$ROOT/checks/lib/apk-permissions.sh"

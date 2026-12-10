@@ -28,6 +28,7 @@ No server. Protocol + timing: `docs/okin-cb2442-codes.md` (verified).
 - **fast** `checks/fast` (<20 s, offline): spec coverage, control paths, file length, core tests, copy sync.
 - **standard** `checks/standard` (~5 min): real & sim APKs, the sim on-device suite (built, not run),
   lint, Robolectric UI tests, permission allowlist, self-tests. `checks/mutation`: informative.
+- **full** `checks/full` (`checks/merge`): standard + betterleaks 1.10.1 over all history (`.gitleaks.toml`, spec 022).
 - **device-sim** (hub, A06, REQUIRED before owner hand-off): `device/a06-sim-test.sh` installs `bed-sim.apk`
   ("Cama SIMULADO", `dev.santi.bed.sim`, a `FakeBed` inside, never the real bed) + `bed-sim-test.apk` and runs
   `app/src/androidTestSim` on the phone (~12 min; `--class` for pieces), with video, a per-hold evidence table and

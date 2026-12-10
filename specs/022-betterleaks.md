@@ -1,0 +1,36 @@
+# Spec 022: secret scan with betterleaks v1.10.1 instead of gitleaks
+
+> Owner: Santi · Status: approved · Date: 2026-12-10
+> Owner approved 2026-12-10: same move as the template-lab kit (main 6f66a17, ADR 0063). Base: `main`.
+> Checks and docs only: no change in `core/src`, `app/src` or Gradle files, no new app version.
+
+## 0. Owner summary
+- The pre-commit hook and `checks/full` scan for secrets with betterleaks 1.10.1 (pinned, checksum-verified).
+- Rules: `.gitleaks.toml` from the kit (defaults + 2 AWS rules + placeholder-password allowlist).
+- `tests/secret-scan.sh` proves it with fake secrets made at runtime; `checks/standard` runs it.
+
+## 2. Scope
+- **In**: `.githooks/pre-commit`, `checks/full`, `checks/lib/ensure-betterleaks.sh` (replaces `ensure-gitleaks.sh`),
+  `.gitleaks.toml`, `tests/secret-scan.sh`, `checks/standard`, `VERIFY.md`, `ci/github-ci.yml` (comment only).
+- **Out**: app code; `~/dev/bed-remote` and its GitHub repo.
+
+## 3. Risk lane
+- [x] **Fast lane** (reversible, no money/auth/personal data; checks and docs).
+
+## 4. Acceptance criteria
+### AC-120: The hook blocks secrets and lets decoys through
+- **GIVEN** fake secrets generated at runtime (AWS, GitHub, Slack, private key, passwords, DB URLs) and decoys
+  **WHEN** each is committed alone through `.githooks/pre-commit` **THEN** every secret is blocked, every decoy passes,
+  and no secret value is printed.
+
+### AC-121: The full-history scan finds deleted secrets
+- **GIVEN** the same secrets committed and then deleted **WHEN** `checks/full`'s scan runs **THEN** each is reported;
+  no decoy is.
+
+### AC-122: A missing scanner blocks with its own message
+- **GIVEN** the pinned install fails (even with another `betterleaks` on PATH) **WHEN** a commit runs
+  **THEN** it is blocked with "betterleaks is not installed", never "found a secret".
+
+## 5. Assumptions
+- A-70 ✅ betterleaks 1.10.1 reads gitleaks configs passed with `--config` and never auto-loads `.gitleaks.toml`
+  [source: template-lab commit 9c31422, kit ADR 0063; measured: n=1, tests/secret-scan.sh in this repo, 2026-12-10].
