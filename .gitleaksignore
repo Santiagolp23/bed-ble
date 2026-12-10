@@ -1,0 +1,3 @@
+# retired 2026-12-10: public Android debug default, keystore removed (spec 022). Only these two historical lines.
+41796c454c26a5451439e836c63480dd0745126c:app/build.gradle.kts:generic-password:30
+41796c454c26a5451439e836c63480dd0745126c:app/build.gradle.kts:generic-password:32

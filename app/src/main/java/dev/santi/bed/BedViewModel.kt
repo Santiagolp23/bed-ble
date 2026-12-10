@@ -65,6 +65,8 @@ data class UiState(
     val positions: bed.core.BedPositions? = null,
     /** Motor keys held now (0, 1 or 2, spec 013): all of them are lit. */
     val held: Set<BedCommand> = emptySet(),
+    /** The last PARAR did not reach the bed (spec 019). */
+    val pararNotArrived: Boolean = false,
 )
 
 /** What the screen can ask for. [BedViewModel] is the real one; UI tests use a recorder. */
@@ -139,6 +141,9 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
             shown.onAllOff()
             poller.afterMassageCommand()
         },
+        elapsed = SystemClock::elapsedRealtime, // counts phone sleep, unlike the scheduler's uptime
+        // message: an older "Se detuvo todo" must not come back once this one goes
+        onNotArrived = { v -> _ui.update { it.copy(pararNotArrived = v, message = null) } },
         log = { Log.i(UI_TAG, it) },
     )
 
@@ -264,7 +269,7 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
 
     /** BLE thread: a key went out. */
     private fun onPressed(cmd: BedCommand) {
-        if (!cmd.name.startsWith("MASSAGE_")) return
+        if (!cmd.massages) return
         massage.onSent(cmd)
         shown.onKey(cmd)
         poller.afterMassageCommand()

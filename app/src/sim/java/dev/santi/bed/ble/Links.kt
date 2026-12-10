@@ -2,6 +2,7 @@ package dev.santi.bed.ble
 
 import android.content.Context
 import android.os.Handler
+import android.os.SystemClock
 import android.util.Log
 import bed.core.FakeBed
 import bed.core.WriteRetry
@@ -30,6 +31,15 @@ object Links {
     var dropLink: (ms: Long) -> Unit = {}
         private set
 
+    /** Test fault (spec 019): until this uptime the link refuses every write, like a busy Bluetooth stack (0 = not busy). */
+    @Volatile
+    var busyUntil = 0L
+        private set
+
+    fun busyFor(ms: Long) {
+        busyUntil = if (ms > 0) SystemClock.uptimeMillis() + ms else 0
+    }
+
     fun create(ctx: Context, handler: Handler, prefs: BedPrefs, cb: LinkCallbacks): BedLink {
         val fake = FakeBed(
             HandlerScheduler(handler),
@@ -37,6 +47,7 @@ object Links {
             notify = cb.onNotify, // FakeBed schedules replies on the BLE thread already
         )
         bed = fake
+        SimFaults.listen(ctx.applicationContext)
         fake.start()
         return SimLink(handler, cb, fake).also { link -> dropLink = { ms -> handler.post { link.drop(ms) } } }
     }
@@ -81,8 +92,9 @@ private class SimLink(private val handler: Handler, private val cb: LinkCallback
             val stall = Links.stallNextWriteMs
             Links.stallNextWriteMs = 0
             if (stall > 0) Thread.sleep(stall)
-            bed.receive(it)
-            true
+            val free = SystemClock.uptimeMillis() >= Links.busyUntil
+            if (free) bed.receive(it)
+            free
         }
     }
 

@@ -47,3 +47,9 @@ local.properties
 .kotlin/
 .idea/
 site/public/
+# --- signing: the key and its passwords live outside the repo (spec 022) ---
+*.keystore
+*.jks
+signing.properties
+keystore.properties
+gradle.properties.local

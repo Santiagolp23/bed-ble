@@ -119,11 +119,13 @@ class PararRetryTest {
 
     @Test
     fun `AC-76 STOP, massage and light frames keep all their tries after a stop`() {
-        for (cmd in listOf(LIGHT, MASSAGE_TOGGLE)) {
+        val focus = UiStop("stop(focus)") { t -> at(t) { remote.stop("focus") } }
+        val parar = UiStop("PARAR") { t -> at(t) { down(0, STOP) } }
+        for ((cmd, stop) in listOf(LIGHT to parar, MASSAGE_TOGGLE to focus)) { // PARAR drops a massage key: H-8 (spec 019)
             val rig = RemoteRig()
             rig.refuseUntil = 70 // only the 6th try, at 75 ms, gets through
             rig.at(0) { remote.press(cmd) }
-            rig.at(20) { down(0, STOP) }
+            stop.go(rig, 20)
             rig.run(2_000)
             assertEquals(75L to cmd.lower(), rig.sent.first(), cmd.name)
         }

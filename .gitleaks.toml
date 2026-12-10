@@ -1,7 +1,41 @@
-# Default gitleaks rules plus project-specific ones. Docs: https://github.com/gitleaks/gitleaks
+# Secret scanner config (betterleaks v1 reads gitleaks configs; pass it with -c, it is not auto-loaded).
+# Default rules plus the kit's own. Docs: https://github.com/betterleaks/betterleaks
+# tests/secret-scan.sh checks every rule kind below still fires; run it after editing this file.
 [extend]
 useDefault = true
 
-[allowlist]
+# betterleaks v1 reports an AWS secret access key only next to its key id (aws-access-token).
+# A secret key alone in .env/YAML/code would pass, so the kit reports it on its own.
+[[rules]]
+id = "kit-aws-secret-access-key"
+description = "AWS secret access key (40 chars) next to an aws_secret / secret_access_key name"
+regex = '''(?i)(?:aws[\w.-]{0,20}secret|secret[_.-]?access[_.-]?key)[\w.-]{0,20}[\s'"]{0,3}(?:=|:|=>|:=)[\s'"\x60]{0,5}([A-Za-z0-9/+]{40})(?:[^A-Za-z0-9/+=]|$)'''
+secretGroup = 1
+keywords = ["secret"]
+entropy = 3.5
+  [[rules.allowlists]]
+  description = "AWS documentation example key"
+  regexes = ['''EXAMPLEKEY$''']
+
+# Same for the key id: betterleaks v1 reports it only when a secret key is within 5 lines.
+[[rules]]
+id = "kit-aws-access-key-id"
+description = "AWS access key id, reported even without its secret key nearby"
+regex = '''\b((?:A3T[A-Z0-9]|AKIA|ASIA|ABIA|ACCA)[A-Z2-7]{16})\b'''
+secretGroup = 1
+keywords = ["a3t", "akia", "asia", "abia", "acca"]
+entropy = 3.0
+  [[rules.allowlists]]
+  description = "AWS documentation example key"
+  regexes = ['''EXAMPLE$''']
+
+[[allowlists]]
 description = "generated and vendored files"
 paths = ['''node_modules/''', '''\.venv/''', '''package-lock\.json''', '''uv\.lock''', '''reports/''', '''\.stryker-tmp/''']
+
+# Low-confidence noise seen in docs and tests (secretscan-compare, 2026-12-09): user:pass@host URIs and
+# "password": "password" fixtures, where the password is literally the word pass/password.
+[[allowlists]]
+description = "placeholder passwords: the word pass/password itself"
+regexTarget = "secret"
+regexes = ['''(?i)^(?:pass(?:word)?|passwd|pwd)(?:(?:%20|%23|#| )(?:pass(?:word)?|passwd|pwd))?$''']

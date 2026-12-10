@@ -10,6 +10,30 @@ plugins {
 val commitCount: Int = providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }
     .standardOutput.asText.map { it.trim().toInt() }.getOrElse(1)
 
+// Signing values (spec 022); missing ones only fail tasks that sign an APK, with a message saying what to do.
+class BedSigning(get: (String) -> String?) {
+    val storeFile = get("bedSigningStoreFile") ?: "${System.getProperty("user.home")}/.config/bed/signing.keystore"
+    val storePassword = get("bedSigningStorePassword")
+    val keyAlias = get("bedSigningKeyAlias") ?: "bed"
+    val keyPassword = get("bedSigningKeyPassword")
+    val missing = buildList {
+        if (!File(storeFile).isFile) add("keystore file $storeFile")
+        if (storePassword.isNullOrEmpty()) add("bedSigningStorePassword")
+        if (keyPassword.isNullOrEmpty()) add("bedSigningKeyPassword")
+    }
+    val ready = missing.isEmpty()
+}
+val signing = BedSigning { providers.gradleProperty(it).orNull }
+// Only the tasks that sign an APK need the key: unit tests and lint still run without it.
+tasks.withType<com.android.build.gradle.tasks.PackageAndroidArtifact>().configureEach {
+    doFirst {
+        if (!signing.ready) throw GradleException(
+            "bed signing key missing: ${signing.missing.joinToString()}. Restore it from the backup or make a " +
+                "new one: DETAILS.md \"Signing\" (a new key means one uninstall + reinstall on every phone)."
+        )
+    }
+}
+
 android {
     namespace = "dev.santi.bed"
     compileSdk = 36
@@ -24,18 +48,21 @@ android {
         testBuildType = "debug"
     }
 
-    // One debug keystore kept in the repo so every build is signed the same way and
-    // updates install over the previous version (no "signature mismatch").
+    // Signing key lives OUTSIDE the repo (spec 022): ~/.config/bed/signing.keystore, passwords in
+    // ~/.gradle/gradle.properties (bedSigning*) or env ORG_GRADLE_PROJECT_bedSigning*. Same key every build, so
+    // updates install over the previous version. How to restore or recreate it: DETAILS.md "Signing".
     signingConfigs {
-        getByName("debug") {
-            storeFile = rootProject.file("keystore/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        create("bed") {
+            if (signing.ready) {
+                storeFile = file(signing.storeFile)
+                storePassword = signing.storePassword
+                keyAlias = signing.keyAlias
+                keyPassword = signing.keyPassword
+            }
         }
     }
     buildTypes {
-        debug { signingConfig = signingConfigs.getByName("debug") }
+        debug { signingConfig = signingConfigs.getByName("bed") }
     }
     // real = the bed over Bluetooth; sim = a simulated bed inside the app, for testing on the phone without
     // moving the real bed. Different package id, so both install side by side.

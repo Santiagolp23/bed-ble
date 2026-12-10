@@ -6,6 +6,7 @@ step "spec (AC/INV/R-n tested, assumptions marked)" "$ROOT/checks/lib/spec-cover
 step "control of the bed changed -> signed physical spec" python3 -I "$ROOT/checks/lib/control-lane.py"
 step "file length (<=${MAX_LINES:-400} lines)" "$ROOT/checks/lib/file-length.sh"
 step "no '| grep -q' under pipefail" "$ROOT/checks/lib/no-pipe-grep-q.sh"
+step "no signing key or password in the repo (spec 022)" "$ROOT/checks/lib/no-signing-secrets.sh"
 if [[ $STACK == *ts* ]]; then
   step "lint (biome)"   biome check --error-on-warnings .
   step "types (tsc)"    tsc --noEmit -p .
