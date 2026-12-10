@@ -1,7 +1,25 @@
 # bed: details (read on demand; CLAUDE.md points here)
 
 ## Signing
-`keystore/debug.keystore` (public, password `android`) is committed so updates install over old ones.
+Spec 022 (owner, 2026-12-10). One key signs every build (real, sim, sim test), so updates install over old ones.
+- **Where**: `~/.config/bed/signing.keystore` (PKCS12, alias `bed`) on the worker; passwords in
+  `~/.gradle/gradle.properties` (`bedSigningStoreFile`, `bedSigningStorePassword`, `bedSigningKeyAlias`,
+  `bedSigningKeyPassword`; or env `ORG_GRADLE_PROJECT_<name>`). Nothing of it is in git (`checks/lib/no-signing-secrets.sh`).
+- **Backup**: `/mnt/shared/handoff/bed-signing/` (keystore + `gradle.properties.bed` + README); the hub copies it off the worker.
+- **Missing**: building an APK fails with "bed signing key missing"; unit tests and lint still run.
+  Restore: copy the keystore back and append `gradle.properties.bed` to `~/.gradle/gradle.properties`.
+- **Lost for good**: make a new one, then every phone needs ONE uninstall + reinstall (Android refuses an update
+  signed by another key). Lost on the phone: the remembered bed (it scans again) and the Bluetooth permission grant.
+  ```
+  PW=$(python3 -I -c 'import secrets;print(secrets.token_urlsafe(32))')
+  BED_PW="$PW" keytool -genkeypair -storetype PKCS12 -keystore ~/.config/bed/signing.keystore -alias bed \
+    -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=bed app, O=personal" -storepass:env BED_PW -keypass:env BED_PW
+  ```
+  then write the four `bedSigning*` lines (both passwords = `$PW`) and refresh the backup folder.
+- **History**: until 2026-12-10 the repo held the public Android debug keystore (password: the Android default).
+  Its two lines in old commits are in `.gitleaksignore`, retired.
+- **Cert SHA-256** (check with `apksigner verify --print-certs`):
+  `5f6144b3667b7ce2fb995391b9b941648fc44bc5e5fe18fb5eba2fce661d0f39`.
 versionCode = git commit count.
 
 ## No real-bed run from the A06 while it has ghost touches

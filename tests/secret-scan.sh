@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Spec 022 AC-120 AC-121 AC-122. Self-test of this project's secret scan (from the template-lab kit, ADR 0063): a scanner or config swap must never
+# Spec 022 AC-120 AC-121 AC-122 AC-123. Self-test of this project's secret scan (from the template-lab kit, ADR 0063): a scanner or config swap must never
 # silently lose coverage.
 # Generates fake secrets at runtime (nothing secret-shaped is committed in this file), stages each one alone in a
 # throwaway repo and runs this project's real .githooks/pre-commit: every secret must block, every decoy must pass.
@@ -119,6 +119,21 @@ ok "missing scanner: commit blocked with 'not installed'" '((rc != 0)) && grep -
 mkdir "$T/stray"; printf '#!/bin/sh\nexit 0\n' > "$T/stray/betterleaks"; chmod +x "$T/stray/betterleaks"
 PATH="$T/stray:$T/bin" git -C "$P" commit -qm notes > "$T/out" 2>&1; rc=$?
 ok "pinned install failed: another betterleaks on PATH is not used" '((rc != 0)) && grep -q "betterleaks is not installed" "$T/out"'
+
+# AC-123: the signing key and its passwords stay out of the repo (checks/lib/no-signing-secrets.sh, in checks/fast)
+S="$T/sign"; mkdir -p "$S/checks/lib" "$S/app"; git -C "$S" init -q
+cp "$SRC/checks/lib/no-signing-secrets.sh" "$S/checks/lib/"
+printf 'signingConfigs { create("bed") { store%s = props.getProperty("x") } }\n' Password > "$S/app/build.gradle.kts"
+git -C "$S" add -A; "$S/checks/lib/no-signing-secrets.sh" > "$T/out" 2>&1; rc=$?
+ok "AC-123 signing guard passes a repo that reads passwords from properties" '((rc == 0))'
+printf 'x' > "$S/app/release.jks"; git -C "$S" add -f app/release.jks
+"$S/checks/lib/no-signing-secrets.sh" > "$T/out" 2>&1; rc=$?
+ok "AC-123 signing guard refuses a tracked keystore" '((rc == 1)) && grep -q "tracked keystore" "$T/out"'
+git -C "$S" rm -q --cached app/release.jks
+printf '    keyPassword = "%s"\n' "$(python3 -I -c 'import secrets;print(secrets.token_hex(8))')" >> "$S/app/build.gradle.kts"
+git -C "$S" add -A; "$S/checks/lib/no-signing-secrets.sh" > "$T/out" 2>&1; rc=$?
+ok "AC-123 signing guard refuses a literal signing password" '((rc == 1)) && grep -q "literal signing password" "$T/out"'
+ok "AC-123 this repo tracks no keystore and no literal signing password" '"$SRC/checks/lib/no-signing-secrets.sh" > "$T/out" 2>&1'
 
 # This file must pass the kit's own pre-commit (the generator splits every secret-shaped literal)
 "$BL" dir --redact --no-banner --config "$SRC/.gitleaks.toml" "$REPO/tests/secret-scan.sh" > "$T/out" 2>&1
