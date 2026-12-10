@@ -1,6 +1,6 @@
 # Spec 021: the A06 ghost-touch rule in proof/target.md
 
-> Owner: Santi · Status: draft · Date: 2026-12-09
+> Owner: Santi · Status: approved · Date: 2026-12-10
 > Follows spec 020 (rule approved 2026-12-09). Only `proof/target.md` changes; it is a control path, so physical lane.
 
 ## 0. Owner summary

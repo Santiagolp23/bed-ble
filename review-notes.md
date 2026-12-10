@@ -158,3 +158,8 @@
 ## 2026-12-10 iter/019-parar-arrives round 2
 - tests/signing-build.sh: H-10 now runs only when the current branch name matches iter/022-*. That check belongs to spec 022 alone, so limiting it to that branch is right. Because the gate is the branch name, it is also skipped on a detached HEAD (CI) or on a renamed 022 branch, but nothing still relies on it there now that 022 is merged.
 - There were no round-1 blockers to re-check. The fix only changed the test-script scoping and appended review notes, and neither adds a new blocker.
+
+## 2026-12-10 iter/021-a06-target round 1
+- H-5 is signed in specs/021-a06-target.md, but the 'Hazards (signed by the owner)' list in proof/target.md (H-1…) doesn't include it; the rule text is there but the hazard ID isn't.
+- The spec says 'No code changes. Only proof/target.md changes', yet device/test/smoke.sh changed too. It is test-only: the adb-call log is stricter and the H-5 test names were updated. It weakens no check, since 'adb log empty' makes it fail if the log never gets written.
+- The smoke.sh adb wrapper logs only if $FAKE_DIR exists; it does for every run because of the mkdir on line 15. A new run name added without mkdir would give a blind log. That case fails loudly through the getprop check and is not silent.
