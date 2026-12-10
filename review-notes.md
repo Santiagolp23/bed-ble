@@ -136,3 +136,7 @@
 ## 2026-12-10 iter/022-betterleaks round 2
 - tests/secret-scan.sh: the new loop's `git checkout -- app/build.gradle.kts` restores the file from the index, and the index still holds the literal keyPassword added by the case above. So both new 'signing guard refuses' cases return rc=1 even if the Groovy/injected-property regex is reverted. The tests are vacuous, though the guard itself does match both forms. The fix is to `git rm --cached`/reset build.gradle.kts to the clean version before the loop, and to grep the output for x.gradle or gradle.properties.
 - no-signing-secrets.sh still misses Groovy `storePassword = 'x'` written without whitespace before a parenthesis, such as `storePassword('x')`. Actually `(` is covered. It does miss `keyAlias`-style passwords held in other property names, such as a custom `releasePassword=`. This is latent, and no such file exists.
+
+## 2026-12-10 iter/022-betterleaks round 3
+- tests/secret-scan.sh: the cleanup `git rm --cached -f app/x.gradle gradle.properties` aborts when one of the two paths is not tracked, so the index is not cleared. It still works because the next `git add -A` stages the deletion, but the line does nothing on both iterations.
+- review-notes.md round-2 entry: its second bullet contradicts itself ('misses ... storePassword('x')' followed by 'Actually `(` is covered').
