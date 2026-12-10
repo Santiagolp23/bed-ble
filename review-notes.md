@@ -132,3 +132,7 @@
 - ensure-betterleaks.sh matches `betterleaks version` output exactly to '1.10.1'. If the binary prints 'v1.10.1', every hook run re-downloads, which needs network on every commit.
 - Spec 022 hazards H-10/H-11 still say 'Signed by the owner: pending'. The physical lane needs that signature before merge.
 - The 'bed' signingConfig is left empty when the key is missing. AGP's validateSigning task may fail first with its own message instead of 'bed signing key missing'. tests/signing-build.sh H-11 would catch that.
+
+## 2026-12-10 iter/022-betterleaks round 2
+- tests/secret-scan.sh: the new loop's `git checkout -- app/build.gradle.kts` restores the file from the index, and the index still holds the literal keyPassword added by the case above. So both new 'signing guard refuses' cases return rc=1 even if the Groovy/injected-property regex is reverted. The tests are vacuous, though the guard itself does match both forms. The fix is to `git rm --cached`/reset build.gradle.kts to the clean version before the loop, and to grep the output for x.gradle or gradle.properties.
+- no-signing-secrets.sh still misses Groovy `storePassword = 'x'` written without whitespace before a parenthesis, such as `storePassword('x')`. Actually `(` is covered. It does miss `keyAlias`-style passwords held in other property names, such as a custom `releasePassword=`. This is latent, and no such file exists.

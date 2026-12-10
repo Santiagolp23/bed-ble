@@ -128,15 +128,18 @@ ok "AC-123 signing guard passes a repo that reads passwords from properties" '((
 printf 'x' > "$S/app/release.jks"; git -C "$S" add -f app/release.jks
 "$S/checks/lib/no-signing-secrets.sh" > "$T/out" 2>&1; rc=$?
 ok "AC-123 signing guard refuses a tracked keystore" '((rc == 1)) && grep -q "tracked keystore" "$T/out"'
-git -C "$S" rm -q --cached app/release.jks
+git -C "$S" rm -q --cached app/release.jks; rm -f "$S/app/release.jks"
 printf '    keyPassword = "%s"\n' "$(python3 -I -c 'import secrets;print(secrets.token_hex(8))')" >> "$S/app/build.gradle.kts"
 git -C "$S" add -A; "$S/checks/lib/no-signing-secrets.sh" > "$T/out" 2>&1; rc=$?
 ok "AC-123 signing guard refuses a literal signing password" '((rc == 1)) && grep -q "literal signing password" "$T/out"'
+printf 'signingConfigs { create("bed") { store%s = props.getProperty("x") } }\n' Password > "$S/app/build.gradle.kts"
+git -C "$S" add -A; "$S/checks/lib/no-signing-secrets.sh" > "$T/out" 2>&1; rc=$?
+ok "AC-123 signing guard: clean again before the Groovy/properties cases" '((rc == 0))'
 for line in "    store%s '%s'" "android.injected.signing.store.%s=%s"; do
-  git -C "$S" checkout -q -- app/build.gradle.kts 2>/dev/null; printf "$line\n" Password "$(python3 -I -c 'import secrets;print(secrets.token_hex(8))')" > "$S/app/x.gradle"
+  printf "$line\n" Password "$(python3 -I -c 'import secrets;print(secrets.token_hex(8))')" > "$S/app/x.gradle"
   [[ $line == android* ]] && mv "$S/app/x.gradle" "$S/gradle.properties"
   git -C "$S" add -A; "$S/checks/lib/no-signing-secrets.sh" > "$T/out" 2>&1; rc=$?
-  ok "AC-123 signing guard refuses: ${line%%%*}…" '((rc == 1))'
+  ok "AC-123 signing guard refuses: ${line%%%*}…" '((rc == 1)) && grep -E "x\.gradle|gradle\.properties" "$T/out" >/dev/null'
   git -C "$S" rm -q --cached -f app/x.gradle gradle.properties 2>/dev/null; rm -f "$S/app/x.gradle" "$S/gradle.properties"
 done
 ok "AC-123 this repo tracks no keystore and no literal signing password" '"$SRC/checks/lib/no-signing-secrets.sh" > "$T/out" 2>&1'
