@@ -6,6 +6,33 @@ I built it mostly with AI coding agents. They work in an isolated Linux sandbox,
 
 Not affiliated with Okin. It only works with this controller, and it's a personal project, not a product.
 
+<p>
+  <img src="docs/images/screen-connected.png" width="280" alt="Main screen: position, preset and massage buttons, with a big PARAR (stop) button at the bottom">
+  &nbsp;
+  <img src="docs/images/screen-busy.png" width="280" alt="Bed busy: another phone holds the connection, so every button is disabled except PARAR">
+</p>
+
+The app is in Spanish. Left: the main screen. Right: another phone has the bed, so everything is disabled except PARAR (stop).
+
+## How it was built
+
+I didn't write this code by hand. I worked as the owner and tech lead, and AI coding agents did the building:
+
+```mermaid
+flowchart LR
+  A[I describe what I want] --> B[An agent writes a spec<br/>with acceptance criteria]
+  B --> C{I approve it and<br/>sign off on the risks}
+  C --> D[Agents build and test<br/>in a Linux sandbox]
+  D --> E[Automated checks<br/>and a review agent]
+  E --> F[Tests on a real phone<br/>against a simulated bed]
+  F --> G{I try it and decide}
+  G -->|changes| B
+```
+
+In the first two weeks of December 2026 that loop ran 24 times (one spec each, in `specs/`), and left 120 test files for 32 source files. The agents never touched the real bed: they tested against a simulator, and only I ran the final check on the bed itself.
+
+What made it work wasn't the model, it was the rules around it: specs with acceptance criteria, checks that block a merge, a separate agent reviewing each change, and a person approving anything that can move a motor.
+
 ## Why it's more careful than a remote control app needs to be
 
 A bed has motors, so a stuck button is a real problem. The safety rules live in plain Kotlin in `core/` with no Android code, so they can be tested with a fake clock:
