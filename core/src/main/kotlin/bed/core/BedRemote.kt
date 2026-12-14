@@ -42,19 +42,21 @@ class BedRemote(
     /** BLE thread, on change: whether the screen must say that PARAR did not reach the bed (spec 019). */
     private val onNotArrived: (Boolean) -> Unit = {},
     private val log: (String) -> Unit = {},
+    /** BLE thread, on change: whether the screen must say that a STOP that is not PARAR could not be sent (spec 024). */
+    private val onStopNotSent: (Boolean) -> Unit = {},
 ) {
     private var keysSent = 0L // BLE thread: frames accepted that are not STOP
     private val controller: BedController = BedController(
         FrameSink { f ->
             sink.send(f)
-            if (!f.contentEquals(BedCommand.STOP.frame)) keysSent++
+            if (f.contentEquals(BedCommand.STOP.frame)) stopNotSent(false) else keysSent++
         },
         scheduler,
         timing,
         onMotorFrame = { onMotorFrame() },
         onStopSent = onStopSent,
         mayContinue = ::mayContinue, // checked before every motor frame (the 300 ms tick)
-        pararHooks = PararHooks(ready, elapsed, onAllOff, ::notArrived, ::pararWaited),
+        pararHooks = PararHooks(ready, elapsed, onAllOff, ::notArrived, ::pararWaited, ::stopNotSent),
         listener = ::onControllerEvent,
     )
 
@@ -70,6 +72,7 @@ class BedRemote(
     private val parars = AtomicInteger() // PARAR touches so far
     private var massageAt = 0 // BLE thread: [parars] when the massage key last sent was touched
     private var notArrived = false // BLE thread: the screen is saying so
+    private var stopNotSent = false // BLE thread: the screen says "No se pudo parar"
     private var rawSeq = 0L // raw events fed so far (UI thread)
     private var cancelSeq = -1L // the raw event whose cut already posted a cancel: two holds cut at once, one STOP
 
@@ -91,6 +94,9 @@ class BedRemote(
 
     /** PARAR was touched and has not reached the bed yet, nor expired (spec 019). */
     val pararPending: Boolean get() = controller.pararPending
+
+    /** PARAR or a refused STOP after the end of a hold is insisting (spec 024). */
+    val stopPending: Boolean get() = controller.stopPending
 
     /** A finger is bound to a hold (for logging raw events during holds only). */
     val touchBound: Boolean get() = touchGuard.bound
@@ -198,6 +204,7 @@ class BedRemote(
         if (cmd.kind == Kind.MOTOR) holdWatch.onHoldStart()
         if (keysSent == before) return // refused, or dropped by a stop: nothing to predict (H-8)
         notArrived(false)
+        stopNotSent(false)
         onPressed(cmd)
     }
 
@@ -206,6 +213,13 @@ class BedRemote(
         notArrived = value
         log("parar-arrived=${!value}")
         onNotArrived(value)
+    }
+
+    private fun stopNotSent(value: Boolean) {
+        if (value == stopNotSent) return
+        stopNotSent = value
+        log("stop-sent=${!value}")
+        onStopNotSent(value)
     }
 
     /** PARAR had to wait: whatever was touched meanwhile does nothing, however late it runs or lifts. */
@@ -233,10 +247,12 @@ class BedRemote(
 
     /**
      * Asked before every write try ([WriteRetry]): a frame that moves the bed needs a press with no stop since; a massage
-     * key, one with no PARAR since; and while PARAR is pending nothing but its own frames goes out (spec 019).
+     * key, one with no PARAR since; and while PARAR (spec 019) or a refused STOP (spec 024) is pending nothing but its own
+     * frames goes out.
      */
     fun mayMove(frame: ByteArray): Boolean = when {
-        controller.pararPending -> controller.pararMayWrite
+        controller.stopPending -> controller.pararMayWrite
+        BedCommand.STOP.frame.contentEquals(frame) -> !controller.stopTryExpired
         BedCommand.moves(frame) -> mover?.let(touchGuard::fresh) == true
         BedCommand.massages(frame) -> massageAt == parars.get()
         else -> true

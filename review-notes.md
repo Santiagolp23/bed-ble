@@ -172,3 +172,14 @@
 ## 2026-12-10 iter/023-touch-evidence round 2
 - Prior blocker AC-126 at device/lib/touch-report.awk:33 is fixed. The check is now `failed > nf`, and the report prints how many failed tests cannot be placed, including when some other failures are placed. The tlost case (nf=0) still matches 'touches cannot be placed', and a new smoke test covers 37 failed with 1 logged.
 - checks/review now also treats device/test/ as a test directory for the fix-round gate. The comment says this matches checks/lib/spec-coverage.sh. It is a change to the review gate itself, not to the feature.
+
+## 2026-12-13 iter/024-release-stop round 1
+- BedViewModel/BedController: while the STOP is still retrying (up to 10 s), the SendFailed event already shows "No se pudo enviar la orden. Se detuvo todo." even though nothing has stopped yet. AC-129 only asks to hide it once "No se pudo parar" appears, so it is not a spec break, but the text claims a stop that has not happened yet.
+- BedController KDoc line 38 still says "Any send failure cancels everything and makes one STOP attempt". Since spec 024 that STOP keeps retrying, so the doc no longer matches the code.
+- BedController.sendFrame: when a motor frame is refused, the 10 s retry window is counted from that motor frame's first try, not from the follow-up STOP's own first try. That makes the window about 90 ms shorter, which stays inside INV-11's bound.
+- Links.readyAt (sim) is set only on connect and reset on drop/pause. It does not reflect the end of a busy_ms period, so the phone test has to measure from busyUntil on its own, as the KDoc says.
+
+## 2026-12-13 iter/024-release-stop round 2
+- Round 1 had no blockers, so none carry over. The fix diff adds no new blockers.
+- BedViewModel SendFailed now keeps the current message whenever `stopPending` is true. `stopPending` is `parar.pending`, so it is also true during a real PARAR retry. In that case "No se pudo enviar la orden. Se detuvo todo." is suppressed as well. That fits spec 019, which gives PARAR its own message.
+- When the retried STOP is accepted, no "Se detuvo todo" message appears afterwards. A failed send while STOP is pending leaves no text on screen at all. The spec allows this, but it is a behaviour change the owner might notice.

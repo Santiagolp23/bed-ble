@@ -11,6 +11,8 @@ class PararHooks(
     val onNotArrived: (Boolean) -> Unit = {},
     /** PARAR stopped being pending after a wait: the keys touched during it must do nothing. */
     val onLate: () -> Unit = {},
+    /** A STOP that is not PARAR could not be sent in its 10 s: the screen must say so (spec 024). */
+    val onStopNotSent: (Boolean) -> Unit = {},
 )
 
 /**
@@ -18,6 +20,7 @@ class PararHooks(
  * each retried until accepted, also across a lost connection, for [Timing.pararKeepMs] since the touch. Then it
  * expires: never sent, and the screen says so. It can only ever send those frames.
  * A round of tries is one [sink] call (about 90 ms at most), so a lost link or a new touch gets in between.
+ * Spec 024 (H-12): a refused STOP that is not PARAR ([insist]) goes through here too, as a lone STOP with its own message.
  */
 class PararDelivery(
     private val sink: FrameSink,
@@ -37,6 +40,10 @@ class PararDelivery(
     var pending = false
         private set
 
+    /** What is pending is PARAR (else a lone STOP after the end of a hold, spec 024). */
+    var isParar = false
+        private set
+
     /** One of its frames is being written right now. */
     var sending = false
         private set
@@ -50,7 +57,24 @@ class PararDelivery(
         frames = if (massageOff) listOf(STOP, ALL_OFF, STOP) else listOf(STOP)
         next = 0
         pending = true
+        isParar = true
         attempt()
+    }
+
+    /**
+     * A STOP that is not PARAR was refused (spec 024): it goes on trying until [Timing.pararKeepMs] after [firstTry]. Something
+     * already pending (PARAR, or an earlier STOP) keeps its frames and its 10 s: that one stops the bed too.
+     */
+    fun insist(firstTry: Long) {
+        if (pending) return attempt()
+        deadline = firstTry + timing.pararKeepMs
+        frames = listOf(STOP)
+        next = 0
+        pending = true
+        isParar = false
+        waited = true
+        if (!hooks.ready()) return linkLost()
+        again(timing.pararRetryMs)
     }
 
     /** Sends what is missing, if it may. Also the answer to any stop touched meanwhile: PARAR is already on its way. */
@@ -79,7 +103,7 @@ class PararDelivery(
         timer?.cancel()
         next = 0
         waited = true
-        hooks.onNotArrived(true)
+        if (isParar) hooks.onNotArrived(true) // a lone STOP says nothing before its 10 s (spec 024 AC-130)
         again(deadline - clock())
     }
 
@@ -110,7 +134,8 @@ class PararDelivery(
         timer?.cancel()
         pending = false
         late()
-        hooks.onNotArrived(!arrived)
+        if (isParar) hooks.onNotArrived(!arrived)
+        if (!arrived && !isParar) hooks.onStopNotSent(true) // hidden by the next STOP or key accepted (BedRemote)
     }
 
     private fun late() {

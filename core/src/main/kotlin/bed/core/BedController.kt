@@ -35,8 +35,9 @@ sealed interface ControllerEvent {
  * - A new press pre-empts the current action with an immediate STOP; [add] instead holds a second motor key with
  *   the first (spec 013): one frame with the OR of their motor bits ([MotorBits]), opposite directions of one
  *   motor cancel, a third key stops everything, the cap counts from the first key.
- * - Any send failure cancels everything and makes one STOP attempt.
- * - PARAR ([stopAll]) is the exception: it insists until it arrives ([PararDelivery], spec 019), ahead of everything else.
+ * - Any send failure cancels everything and makes one STOP attempt; refused, that STOP insists (below).
+ * - PARAR ([stopAll]) insists until it arrives ([PararDelivery], spec 019), ahead of everything else. A refused STOP that
+ *   is not PARAR insists the same way, at most 10 s from its first try (spec 024, H-12).
  * Not thread-safe: call it, and run the [Scheduler]'s tasks, on one thread.
  */
 class BedController(
@@ -62,6 +63,7 @@ class BedController(
     private var tickTimer: Cancellable? = null
     private var generation = 0 // bumps on every reset, so a stale timer task does nothing
     private val timers = mutableListOf<Cancellable>()
+    private var stopFirstTry: Long? = null // while a STOP is being written outside PARAR's delivery
     private val parar = PararDelivery(sink, scheduler, timing, pararHooks, onStopSent)
 
     /** The action in progress (motor held or one-shot waiting for its STOP), else null. */
@@ -74,7 +76,13 @@ class BedController(
     val busy: Boolean get() = current != null || stopOwed || parar.pending
 
     /** PARAR was touched and has neither arrived nor expired. */
-    val pararPending: Boolean get() = parar.pending
+    val pararPending: Boolean get() = parar.pending && parar.isParar
+
+    /** PARAR, or a refused STOP after the end of a hold, is insisting (spec 024). */
+    val stopPending: Boolean get() = parar.pending
+
+    /** A STOP being written now was first tried 10 s ago or more (the phone slept): no more tries (spec 024 INV-11). */
+    val stopTryExpired: Boolean get() = stopFirstTry?.let { parar.now() - it >= timing.pararKeepMs } == true
 
     /** Asked before every write try while PARAR is pending: only its own frames, and only until it expires. */
     val pararMayWrite: Boolean get() = parar.sending && !parar.expired
@@ -198,18 +206,30 @@ class BedController(
 
     /** Sends one frame. On failure: drop everything, one STOP attempt (unless that was the STOP), report. */
     private fun sendFrame(frame: ByteArray, isStop: Boolean): Boolean {
+        val at = parar.now()
         try {
+            if (isStop) stopFirstTry = at
             sink.send(frame)
             if (isStop) onStopSent()
             return true
-        } catch (_: StopRequested) { // a stop was touched while this frame waited: the hold ends here (spec 017)
-            stopNow()
+        } catch (e: StopRequested) {
+            if (!isStop) { // a stop was touched while this frame waited: the hold ends here (spec 017)
+                stopNow()
+                return false
+            }
+            reset() // a STOP past its 10 s: [insist] gives it up and says so
+            parar.insist(at)
+            listener(ControllerEvent.SendFailed(e))
             return false
         } catch (e: Exception) {
             reset()
-            if (!isStop) runCatching { sink.send(BedCommand.STOP.frame) }
+            // A refused STOP, or a refused frame whose STOP is refused too: it insists (spec 024, H-12).
+            val stopped = !isStop && runCatching { sink.send(BedCommand.STOP.frame) }.isSuccess
+            if (!stopped) parar.insist(at)
             listener(ControllerEvent.SendFailed(e))
             return false
+        } finally {
+            stopFirstTry = null
         }
     }
 

@@ -36,6 +36,11 @@ object Links {
     var busyUntil = 0L
         private set
 
+    /** Uptime when the link last became usable, 0 while it is not (spec 024: STOP is measured from here or busy's end). */
+    @Volatile
+    var readyAt = 0L
+        internal set
+
     fun busyFor(ms: Long) {
         busyUntil = if (ms > 0) SystemClock.uptimeMillis() + ms else 0
     }
@@ -63,6 +68,7 @@ private class SimLink(private val handler: Handler, private val cb: LinkCallback
     private val connect = Runnable {
         if (foreground) {
             isReady = true
+            Links.readyAt = SystemClock.uptimeMillis()
             cb.onState(LinkState.CONNECTED)
         }
     }
@@ -78,6 +84,7 @@ private class SimLink(private val handler: Handler, private val cb: LinkCallback
             handler.postDelayed(connect, CONNECT_MS)
         } else {
             isReady = false
+            Links.readyAt = 0
             cb.onState(LinkState.PAUSED)
         }
     }
@@ -100,6 +107,7 @@ private class SimLink(private val handler: Handler, private val cb: LinkCallback
 
     fun drop(ms: Long) {
         isReady = false
+        Links.readyAt = 0
         handler.removeCallbacks(connect)
         cb.onLinkLost()
         cb.onState(LinkState.SEARCHING)

@@ -76,6 +76,9 @@ class RemoteRig(timing: Timing = Timing(), connected: Boolean = true) {
 
     /** What the screen was told, with its time (spec 019): "PARAR no llegó" on / off, massage all off, a key sent. */
     val notArrived = mutableListOf<Pair<Long, Boolean>>()
+
+    /** "No se pudo parar" on / off, with its time (spec 024). */
+    val stopNotSent = mutableListOf<Pair<Long, Boolean>>()
     val allOff = mutableListOf<Long>()
     val pressed = mutableListOf<Pair<Long, BedCommand>>()
 
@@ -104,6 +107,7 @@ class RemoteRig(timing: Timing = Timing(), connected: Boolean = true) {
         onAllOff = { allOff += looper.now() },
         elapsed = { looper.now() + elapsedAhead },
         onNotArrived = { notArrived += looper.now() to it },
+        onStopNotSent = { stopNotSent += looper.now() to it },
     )
 
     init { if (connected) remote.onConnected(true) }

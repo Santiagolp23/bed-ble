@@ -93,7 +93,7 @@ private fun Content(ui: UiState, vm: BedActions) {
         } else {
             LinkHelp(ui, vm)
             // "Se detuvo todo" would deny what the PARAR key is saying.
-            ui.message?.takeUnless { ui.pararNotArrived }?.let { Notice(stringResource(it), onDismiss = vm::dismissMessage) }
+            ui.message?.takeUnless { ui.pararNotArrived || ui.stopNotSent }?.let { Notice(stringResource(it), onDismiss = vm::dismissMessage) }
             // Key labels stop growing at Android font size 1.0: at 1.15-1.3 they split or were cut on the A06
             // (hub v0.1.52); the status line and help texts above still follow the phone's setting.
             val density = LocalDensity.current
@@ -107,7 +107,12 @@ private fun Content(ui: UiState, vm: BedActions) {
             onStop = vm::stopAll,
             Modifier.fillMaxWidth().testTag("key_STOP_ALL"),
             description = stringResource(R.string.desc_stop),
-            notice = if (ui.pararNotArrived) stringResource(R.string.msg_parar_not_arrived) else null,
+            notice = when {
+                ui.pararNotArrived -> stringResource(R.string.msg_parar_not_arrived)
+                ui.stopNotSent -> stringResource(R.string.msg_stop_not_sent) // spec 024; PARAR's own wins
+                else -> null
+            },
+            noticeTag = if (ui.pararNotArrived) "parar_not_arrived" else "stop_not_sent",
         )
     }
 }

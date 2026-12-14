@@ -48,15 +48,21 @@ class BedControllerFailureTest {
         assertSame(rig.sink.thrown.single(), failures.single().error)
     }
 
+    /** Spec 024 (H-12, AC-127, AC-129) replaced "one STOP attempt": the STOP insists for 10 s from its first try, then gives up. */
     @Test
-    fun `AC-8 a failing STOP attempt is swallowed`() {
+    fun `AC-8 H-12 AC-129 a failing STOP is retried for 10 s, then swallowed`() {
         rig.sink.failWhen = { index, _ -> index >= 2 } // the link is dead from t=600 on
         rig.ctl.press(HEAD_UP)
         rig.sched.advanceTo(60_000) // must not throw
         val after = rig.sink.attempts.drop(2)
-        assertEquals(listOf(600L to HEAD_UP.hex.lowercase(), 600L to stopHex), after.map { it.t to it.hex })
+        assertEquals(600L to HEAD_UP.hex.lowercase(), after.first().let { it.t to it.hex })
+        val stops = after.drop(1)
+        assertEquals(setOf(stopHex), stops.map { it.hex }.toSet(), "only STOP after the failed frame")
+        assertEquals(600L, stops.first().t, "the first STOP try at once")
+        assertTrue(stops.last().t in 10_400L until 10_600L, "tried until the 10 s are over: last at ${stops.last().t}")
         assertTrue(sendFailures().isNotEmpty(), "events: ${rig.events}")
         assertNull(rig.ctl.active)
+        assertTrue(!rig.ctl.busy, "given up")
     }
 
     @Test

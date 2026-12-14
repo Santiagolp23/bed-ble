@@ -67,6 +67,8 @@ data class UiState(
     val held: Set<BedCommand> = emptySet(),
     /** The last PARAR did not reach the bed (spec 019). */
     val pararNotArrived: Boolean = false,
+    /** A STOP that is not PARAR could not be sent in its 10 s (spec 024). */
+    val stopNotSent: Boolean = false,
 )
 
 /** What the screen can ask for. [BedViewModel] is the real one; UI tests use a recorder. */
@@ -145,6 +147,8 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
         // message: an older "Se detuvo todo" must not come back once this one goes
         onNotArrived = { v -> _ui.update { it.copy(pararNotArrived = v, message = null) } },
         log = { Log.i(UI_TAG, it) },
+        // same: "Se detuvo todo" would deny it
+        onStopNotSent = { v -> _ui.update { it.copy(stopNotSent = v, message = if (v) null else it.message) } },
     )
 
     /** Positions keep updating during a hold: one query a second, between motor frames (spec 009). */
@@ -203,7 +207,10 @@ class BedViewModel(app: Application) : AndroidViewModel(app), BedActions {
             is ControllerEvent.Released -> _ui.update { it.copy(active = remote.active, held = remote.held) }
             ControllerEvent.Stopped -> _ui.update { it.copy(active = null, held = emptySet()) }
             is ControllerEvent.CapReached -> _ui.update { it.copy(active = null, held = emptySet(), message = R.string.msg_cap) }
-            is ControllerEvent.SendFailed -> _ui.update { it.copy(active = null, held = emptySet(), message = R.string.msg_send_failed) }
+            // "Se detuvo todo" is not true while the STOP is still being retried (spec 024): then "No se pudo parar" or nothing.
+            is ControllerEvent.SendFailed -> _ui.update {
+                it.copy(active = null, held = emptySet(), message = if (remote.stopPending) it.message else R.string.msg_send_failed)
+            }
         }
     }
 

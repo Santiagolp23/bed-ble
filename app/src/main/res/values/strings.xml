@@ -22,6 +22,7 @@
     <string name="msg_cap">Se detuvo sola: máximo 60 segundos seguidos.</string>
     <string name="msg_send_failed">No se pudo enviar la orden. Se detuvo todo.</string>
     <string name="msg_parar_not_arrived">PARAR no llegó</string>
+    <string name="msg_stop_not_sent">No se pudo parar</string>
 
     <string name="action_enable_bt">Encender Bluetooth</string>
     <string name="action_grant">Dar permiso</string>
