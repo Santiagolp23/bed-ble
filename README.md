@@ -18,16 +18,13 @@ The app is in Spanish. Left: the main screen. Right: another phone has the bed, 
 
 I didn't write this code by hand. I worked as the owner and tech lead, and AI coding agents did the building:
 
-```mermaid
-flowchart LR
-  A[I describe what I want] --> B[An agent writes a spec<br/>with acceptance criteria]
-  B --> C{I approve it and<br/>sign off on the risks}
-  C --> D[Agents build and test<br/>in a Linux sandbox]
-  D --> E[Automated checks<br/>and a review agent]
-  E --> F[Tests on a real phone<br/>against a simulated bed]
-  F --> G{I try it and decide}
-  G -->|changes| B
-```
+1. I describe what I want, in plain words.
+2. An agent writes a spec with acceptance criteria.
+3. I approve it, and for anything that can move a motor I sign off on the risks.
+4. Agents build and test it in an isolated Linux sandbox.
+5. Automated checks run and a separate review agent reads the change.
+6. Tests run on a real phone against a simulated bed.
+7. I try it and decide: ship it, or back to step 2 with changes.
 
 In the first two weeks of December 2026 that loop ran 24 times (one spec each, in `specs/`), and left 120 test files for 32 source files. The agents never touched the real bed: they tested against a simulator, and only I ran the final check on the bed itself.
 
